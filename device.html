@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Device Management - Floor Map Device Assignment</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: #eef2f7;
+            overflow-x: hidden;
+        }
+
+        .app-wrapper {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+            position: relative;
+        }
+
+        /* Sidebar Styles */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 280px;
+            background: linear-gradient(180deg, #0f2c3b 0%, #0a1f2a 100%);
+            color: #e0edf5;
+            transition: transform 0.3s;
+            z-index: 100;
+            box-shadow: 2px 0 12px rgba(0,0,0,0.08);
+            overflow-y: auto;
+        }
+        .sidebar.closed { transform: translateX(-100%); }
+        .sidebar-header { padding: 1.8rem 1.5rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .sidebar-header h2 { font-size: 1.3rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; color: white; }
+        .sidebar-header p { font-size: 0.7rem; opacity: 0.7; }
+        .nav-menu { display: flex; flex-direction: column; gap: 0.3rem; padding: 0 1rem; }
+        .nav-item { display: flex; align-items: center; gap: 0.9rem; padding: 0.75rem 1rem; border-radius: 0.9rem; cursor: pointer; color: #cbdce6; font-weight: 500; font-size: 0.9rem; background: none; border: none; width: 100%; text-align: left; }
+        .nav-item:hover { background: rgba(255,255,255,0.08); color: white; }
+        .nav-item.active { background: #1f6e8c; color: white; }
+        .nav-item span { font-size: 1.2rem; width: 24px; text-align: center; }
+        .sidebar-footer { padding: 20px; margin-top: auto; }
+        .toggle-sidebar-btn { width: 100%; background: rgba(255,255,255,0.1); border: none; color: white; padding: 12px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.85rem; }
+        .sidebar-toggle-float { position: fixed; left: 20px; bottom: 25px; background: #1f6e8c; border: none; color: white; font-size: 1.3rem; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; display: none; align-items: center; justify-content: center; z-index: 101; border: 2px solid white; }
+        .sidebar-toggle-float.show { display: flex; }
+        .main-content { flex: 1; padding: 2rem 1.5rem; transition: margin-left 0.3s; margin-left: 280px; width: calc(100% - 280px); min-height: 100vh; }
+        .main-content.full-width { margin-left: 0; width: 100%; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+        .title-section h1 { font-size: 1.8rem; font-weight: 700; background: linear-gradient(135deg, #1a2a3f, #0f212e); background-clip: text; -webkit-background-clip: text; color: transparent; }
+        .title-section p { color: #4a627a; font-size: 0.85rem; margin-top: 4px; }
+        .device-badge { background: #e0f2fe; color: #0284c7; padding: 0.3rem 0.9rem; border-radius: 30px; font-size: 0.75rem; font-weight: 600; }
+        .filter-card { background: white; border-radius: 1.25rem; border: 1px solid #e2e8f0; padding: 1rem 1.5rem; margin-bottom: 1.8rem; }
+        .filter-title { font-weight: 600; color: #1e2f3e; margin-bottom: 0.8rem; font-size: 0.9rem; }
+        .filter-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; }
+        .filter-group { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-width: 150px; }
+        .filter-group label { font-size: 0.7rem; font-weight: 600; color: #5e7e9c; text-transform: uppercase; }
+        .filter-group input, .filter-group select { padding: 0.55rem 0.8rem; border: 1px solid #cfdde8; border-radius: 0.8rem; font-size: 0.85rem; background: white; }
+        .filter-actions { display: flex; gap: 0.6rem; }
+        .btn-primary, .btn-secondary, .btn-add { padding: 0.55rem 1.2rem; border-radius: 2rem; font-weight: 600; font-size: 0.8rem; cursor: pointer; border: none; }
+        .btn-primary { background: #1f6e8c; color: white; }
+        .btn-secondary { background: #eef2fa; color: #4a627a; border: 1px solid #cfdde8; }
+        .btn-add { background: #22c55e; color: white; }
+        .log-card { background: white; border-radius: 1.25rem; border: 1px solid #e2e8f0; overflow: hidden; }
+        .log-header { padding: 1rem 1.5rem; border-bottom: 1px solid #edf2f7; display: flex; justify-content: space-between; align-items: center; background: #fafcff; }
+        .log-header h3 { font-size: 1rem; font-weight: 600; color: #1e2f3e; }
+        .table-wrapper { overflow-x: auto; max-height: 500px; overflow-y: auto; }
+        .device-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 900px; }
+        .device-table th { text-align: left; padding: 1rem; background: #f8fafd; color: #5e7e9c; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; border-bottom: 1px solid #e9eef3; position: sticky; top: 0; }
+        .device-table td { padding: 0.9rem 1rem; border-bottom: 1px solid #f0f4f9; vertical-align: middle; }
+        .device-table tr { cursor: pointer; transition: background 0.2s; }
+        .type-badge { display: inline-block; padding: 0.2rem 0.7rem; border-radius: 20px; font-size: 0.7rem; font-weight: 600; }
+        .type-cctv { background: #dbeafe; color: #1e40af; }
+        .type-drone { background: #dcfce7; color: #166534; }
+        .type-door { background: #fed7aa; color: #9a3412; }
+        .type-window { background: #e0e7ff; color: #3730a3; }
+        .status-active-device { background: #dcfce7; color: #15803d; padding: 0.2rem 0.7rem; border-radius: 20px; font-size: 0.7rem; font-weight: 600; display: inline-block; }
+        .status-inactive-device { background: #fee2e2; color: #b91c1c; }
+        .status-warning-device { background: #fef3c7; color: #d97706; }
+        .action-buttons { display: flex; gap: 0.5rem; }
+        .btn-icon { background: none; border: none; cursor: pointer; font-size: 1rem; padding: 0.3rem 0.6rem; border-radius: 0.5rem; }
+        .btn-edit { color: #f59e0b; }
+        .btn-delete { color: #ef4444; }
+        .empty-state { text-align: center; padding: 3rem; color: #8199af; }
+        .pagination { display: flex; justify-content: center; gap: 0.5rem; padding: 1.2rem; border-top: 1px solid #edf2f7; }
+        .page-btn { padding: 0.4rem 0.8rem; border: 1px solid #cfdde8; background: white; border-radius: 0.5rem; cursor: pointer; font-size: 0.8rem; }
+        .page-btn.active { background: #1f6e8c; color: white; }
+
+        /* Floor Map Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            visibility: hidden;
+            opacity: 0;
+            transition: all 0.25s;
+        }
+        .modal-overlay.active { visibility: visible; opacity: 1; }
+        .modal-container { background: white; border-radius: 1.5rem; width: 90%; max-width: 1000px; max-height: 85vh; overflow-y: auto; box-shadow: 0 25px 40px rgba(0,0,0,0.3); transform: scale(0.95); transition: transform 0.2s; }
+        .modal-overlay.active .modal-container { transform: scale(1); }
+        .modal-header { padding: 1.2rem 1.5rem; background: #1f6e8c; color: white; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+        .modal-header h3 { font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .modal-close { background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer; }
+        .modal-body { padding: 1.5rem; }
+
+        /* Floor Map Container */
+        .floor-map-container { position: relative; display: inline-block; width: 100%; }
+        .floor-map-image { width: 100%; height: auto; display: block; border-radius: 0.8rem; }
+        .device-marker { position: absolute; cursor: pointer; transform: translate(-50%, -50%); transition: transform 0.2s; z-index: 10; }
+        .device-marker:hover { transform: translate(-50%, -50%) scale(1.15); }
+        .marker-cctv { color: #dc2626; font-size: 28px; }
+        .marker-door { color: #f59e0b; font-size: 28px; }
+        .marker-drone { color: #10b981; font-size: 28px; }
+        .marker-window { color: #8b5cf6; font-size: 28px; }
+        .add-marker-btn { position: absolute; bottom: 10px; right: 10px; background: #1f6e8c; border: none; color: white; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 0.7rem; z-index: 20; }
+        
+        .form-group { margin-bottom: 1.2rem; }
+        .form-group label { display: block; font-size: 0.75rem; font-weight: 600; color: #5e7e9c; text-transform: uppercase; margin-bottom: 0.4rem; }
+        .form-group input, .form-group select { width: 100%; padding: 0.65rem 0.8rem; border: 1px solid #cfdde8; border-radius: 0.8rem; font-size: 0.85rem; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .modal-footer { padding: 1rem 1.5rem 1.5rem; display: flex; justify-content: flex-end; gap: 0.8rem; border-top: 1px solid #edf2f7; }
+        
+        /* Building Selector */
+        .building-selector { margin-bottom: 1rem; }
+        
+        @media (max-width: 900px) { .main-content { padding: 1rem; margin-left: 0; width: 100%; } .sidebar { position: fixed; z-index: 200; } .filter-row { flex-direction: column; } .form-row { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="app-wrapper">
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header"><h2>🔐 AccessHub</h2><p>Security Control Panel</p></div>
+        <div class="nav-menu">
+            <button class="nav-item" data-page="dashboard"><span>📊</span> Dashboard</button>
+            <button class="nav-item" data-page="alert"><span>⚠️</span> Alert Management</button>
+            <button class="nav-item" data-page="cctv"><span>📹</span> CCTV Footage</button>
+            <button class="nav-item" data-page="user"><span>👥</span> Manage User</button>
+            <button class="nav-item active" data-page="device"><span>🖥️</span> Manage Device</button>
+            <button class="nav-item" data-page="building"><span>🏢</span> Manage Building</button>
+        </div>
+        <div class="sidebar-footer"><button class="toggle-sidebar-btn" id="toggleSidebarBtn"><i class="fas fa-chevron-left"></i> Hide Menu</button></div>
+    </div>
+    <button class="sidebar-toggle-float" id="floatToggleBtn">☰</button>
+    <div class="main-content" id="mainContent">
+        <div class="container">
+            <div class="page-header"><div class="title-section"><h1>🖥️ Device Management</h1><p>Assign devices to floor map locations</p></div><div class="device-badge" id="totalDevicesCount">0 Total Devices</div></div>
+            <div class="filter-card"><div class="filter-title">🔍 Filter Devices</div><div class="filter-row"><div class="filter-group"><label>Device Type</label><select id="filterType"><option value="all">All Types</option><option value="cctv">📹 CCTV</option><option value="drone">🚁 Drone</option><option value="door">🚪 Door</option><option value="window">🪟 Window</option></select></div><div class="filter-group"><label>Status</label><select id="filterStatus"><option value="all">All Status</option><option value="active">Active</option><option value="warning">Warning</option><option value="inactive">Inactive</option></select></div><div class="filter-group"><label>Search</label><input type="text" id="filterSearch" placeholder="Name, ID or location..."></div><div class="filter-actions"><button class="btn-add" onclick="openAddModal()"><i class="fas fa-plus"></i> Add Device</button><button class="btn-primary" onclick="applyFilters()">Apply</button><button class="btn-secondary" onclick="resetFilters()">Reset</button></div></div></div>
+            <div class="log-card"><div class="log-header"><h3>📋 Device Directory <span style="font-size:0.7rem;">(click assign button to place on floor map)</span></h3><div>showing <span id="showingStart">0</span>-<span id="showingEnd">0</span> of <span id="totalFiltered">0</span></div></div>
+            <div class="table-wrapper"><table class="device-table"><thead><tr><th>ID</th><th>Device Name</th><th>Type</th><th>Location</th><th>Status</th><th>Map Position</th><th>Actions</th></tr></thead><tbody id="deviceTableBody"><tr><td colspan="7" class="empty-state">Loading devices...<\/td></tr></tbody></table></div>
+            <div class="pagination" id="paginationControls"></div></div>
+        </div>
+    </div>
+</div>
+
+<!-- Floor Map Assignment Modal -->
+<div id="floorMapModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header"><h3><span>🗺️</span> <span id="mapModalTitle">Assign Device Location</span></h3><button class="modal-close" onclick="closeFloorMapModal()">&times;</button></div>
+        <div class="modal-body">
+            <input type="hidden" id="currentDeviceId">
+            <div class="building-selector">
+                <div class="form-group"><label>Select Building</label><select id="buildingSelect" class="building-dropdown"></select></div>
+            </div>
+            <div style="position: relative; display: inline-block; width: 100%;">
+                <div id="floorMapContainer" style="position: relative; display: inline-block; width: 100%;"></div>
+                <div class="add-marker-btn" id="addMarkerModeBtn" style="display: none;">📍 Click on map to place device</div>
+            </div>
+            <div id="positionInfo" style="margin-top: 0.5rem; font-size: 0.7rem; color: #64748b;"></div>
+        </div>
+        <div class="modal-footer"><button class="btn-secondary" onclick="closeFloorMapModal()">Cancel</button><button class="btn-primary" onclick="saveDevicePosition()">Save Position</button></div>
+    </div>
+</div>
+
+<!-- Add/Edit Device Modal -->
+<div id="deviceModal" class="modal-overlay"><div class="modal-container"><div class="modal-header"><h3><span id="modalIcon">🖥️</span> <span id="modalTitle">Add New Device</span></h3><button class="modal-close" onclick="closeModal()">&times;</button></div><div class="modal-body"><input type="hidden" id="editDeviceId"><div class="form-group"><label>Device Name</label><input type="text" id="deviceName"></div><div class="form-row"><div class="form-group"><label>Type</label><select id="deviceType"><option value="cctv">📹 CCTV Camera</option><option value="drone">🚁 Drone</option><option value="door">🚪 Access Door</option><option value="window">🪟 Window Sensor</option></select></div><div class="form-group"><label>Status</label><select id="deviceStatus"><option value="active">Active</option><option value="warning">Warning</option><option value="inactive">Inactive</option></select></div></div><div class="form-group"><label>Location (Text)</label><input type="text" id="deviceLocation"></div><div class="form-group"><label>Details</label><input type="text" id="deviceDetails"></div></div><div class="modal-footer"><button class="btn-secondary" onclick="closeModal()">Cancel</button><button class="btn-primary" onclick="saveDevice()">Save Device</button></div></div></div>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+<script>
+    // Sidebar
+    const sidebar = document.getElementById('sidebar'), mainContent = document.getElementById('mainContent'), toggleSidebarBtn = document.getElementById('toggleSidebarBtn'), floatToggleBtn = document.getElementById('floatToggleBtn');
+    let sidebarOpen = true;
+    function setSidebarOpen(isOpen) { sidebarOpen = isOpen; if (isOpen) { sidebar.classList.remove('closed'); mainContent.classList.remove('full-width'); floatToggleBtn.classList.remove('show'); } else { sidebar.classList.add('closed'); mainContent.classList.add('full-width'); floatToggleBtn.classList.add('show'); } localStorage.setItem('sidebarOpen', sidebarOpen); }
+    toggleSidebarBtn.addEventListener('click', () => setSidebarOpen(false)); floatToggleBtn.addEventListener('click', () => setSidebarOpen(true));
+    if (localStorage.getItem('sidebarOpen') === 'false') setSidebarOpen(false); else setSidebarOpen(true);
+    document.querySelectorAll('.nav-item').forEach(item => { item.addEventListener('click', () => { const page = item.getAttribute('data-page'); const pages = { dashboard: 'dashboard.html', alert: 'alert.html', cctv: 'cctv.html', user: 'user.html', device: 'device.html', building: 'building.html' }; if (pages[page]) window.location.href = pages[page]; }); });
+
+    // Data
+    let devices = [], filteredDevices = [], currentPage = 1, itemsPerPage = 10, isEditing = false;
+    
+    // Buildings with floor maps
+    const buildings = [
+        { id: "bldg1", name: "Main Administration Building", floorMapUrl: "https://placehold.co/800x500/1e293b/ffffff?text=Main+Admin+Floor+Map" },
+        { id: "bldg2", name: "Library & Learning Centre", floorMapUrl: "https://placehold.co/800x500/1e293b/ffffff?text=Library+Floor+Map" },
+        { id: "bldg3", name: "Faculty of Engineering", floorMapUrl: "https://placehold.co/800x500/1e293b/ffffff?text=Engineering+Floor+Map" }
+    ];
+    
+    // Device positions on floor maps (percentage coordinates)
+    let devicePositions = {
+        "CCTV-001": { buildingId: "bldg1", x: 25, y: 40 },
+        "DR-204": { buildingId: "bldg1", x: 55, y: 65 },
+        "LIB-CAM": { buildingId: "bldg2", x: 35, y: 45 },
+        "CCTV-003": { buildingId: "bldg1", x: 75, y: 30 },
+        "DOOR-101": { buildingId: "bldg1", x: 50, y: 75 }
+    };
+
+    function generateId() { return 'DEV' + Date.now() + Math.random().toString(36).substr(2, 6).toUpperCase(); }
+    function getTypeClass(t) { return { cctv: 'type-cctv', drone: 'type-drone', door: 'type-door', window: 'type-window' }[t] || 'type-cctv'; }
+    function getTypeIcon(t) { return { cctv: '📹', drone: '🚁', door: '🚪', window: '🪟' }[t] || '🔧'; }
+    function getTypeDisplay(t) { return { cctv: 'CCTV Camera', drone: 'Drone', door: 'Access Door', window: 'Window Sensor' }[t]; }
+    function getStatusClass(s) { return s === 'active' ? 'status-active-device' : (s === 'warning' ? 'status-warning-device' : 'status-inactive-device'); }
+    function getStatusDisplay(s) { return s === 'active' ? 'ACTIVE' : (s === 'warning' ? 'WARNING' : 'INACTIVE'); }
+    function buildDevices() {
+        return [
+            { id: "CCTV-001", name: "Masjid UTM Camera", type: "cctv", status: "active", lastUpdate: "2 min ago", location: "Masjid Sultan Ismail", details: "Main entrance monitoring" },
+            { id: "DR-204", name: "South Access Door", type: "door", status: "active", lastUpdate: "5 min ago", location: "South Wing Entrance", details: "Card access door" },
+            { id: "LIB-CAM", name: "Library CCTV-009", type: "cctv", status: "warning", lastUpdate: "12 min ago", location: "Library Building", details: "Reading area camera" },
+            { id: "CCTV-003", name: "Admin Block Cam", type: "cctv", status: "active", lastUpdate: "10 min ago", location: "Admin Building", details: "Admin corridor" },
+            { id: "DOOR-101", name: "Main Gate Door", type: "door", status: "active", lastUpdate: "3 min ago", location: "Main Entrance", details: "Main entrance door" }
+        ];
+    }
+
+    function getDeviceMarkerClass(type) {
+        return { cctv: 'marker-cctv', drone: 'marker-drone', door: 'marker-door', window: 'marker-window' }[type] || 'marker-cctv';
+    }
+
+    function getDeviceMarkerIcon(type) {
+        return { cctv: '<i class="fas fa-video"></i>', drone: '<i class="fas fa-drone"></i>', door: '<i class="fas fa-door-open"></i>', window: '<i class="fas fa-window-maximize"></i>' }[type] || '<i class="fas fa-shield-alt"></i>';
+    }
+
+    let currentFloorMapBuilding = null;
+    let currentFloorMapImage = null;
+    let currentMarkers = [];
+
+    function openFloorMapModal(deviceId) {
+        const device = devices.find(d => d.id === deviceId);
+        if (!device) return;
+        document.getElementById('currentDeviceId').value = deviceId;
+        document.getElementById('mapModalTitle').innerHTML = `📍 Assign ${device.name} - Select Location`;
+        
+        // Populate building dropdown
+        const buildingSelect = document.getElementById('buildingSelect');
+        buildingSelect.innerHTML = '<option value="">-- Select Building --</option>';
+        buildings.forEach(b => {
+            const option = document.createElement('option');
+            option.value = b.id;
+            option.textContent = b.name;
+            buildingSelect.appendChild(option);
+        });
+        
+        const savedPos = devicePositions[deviceId];
+        if (savedPos) {
+            buildingSelect.value = savedPos.buildingId;
+            loadFloorMap(savedPos.buildingId, deviceId, savedPos.x, savedPos.y);
+        } else {
+            buildingSelect.value = "";
+            document.getElementById('floorMapContainer').innerHTML = '<div style="padding: 2rem; text-align: center; color: #8199af;">Select a building to view floor map</div>';
+            document.getElementById('positionInfo').innerHTML = '';
+        }
+        
+        buildingSelect.onchange = () => {
+            const buildingId = buildingSelect.value;
+            if (buildingId) loadFloorMap(buildingId, deviceId);
+            else document.getElementById('floorMapContainer').innerHTML = '<div style="padding: 2rem; text-align: center; color: #8199af;">Select a building to view floor map</div>';
+        };
+        
+        document.getElementById('floorMapModal').classList.add('active');
+    }
+
+    function loadFloorMap(buildingId, deviceId, existingX = null, existingY = null) {
+        const building = buildings.find(b => b.id === buildingId);
+        if (!building) return;
+        currentFloorMapBuilding = buildingId;
+        
+        const container = document.getElementById('floorMapContainer');
+        container.innerHTML = '';
+        
+        const imgContainer = document.createElement('div');
+        imgContainer.style.position = 'relative';
+        imgContainer.style.display = 'inline-block';
+        imgContainer.style.width = '100%';
+        
+        const img = document.createElement('img');
+        img.src = building.floorMapUrl;
+        img.className = 'floor-map-image';
+        img.style.width = '100%';
+        img.style.height = 'auto';
+        img.style.display = 'block';
+        
+        img.onload = () => {
+            // Clear existing markers
+            currentMarkers.forEach(m => m.remove());
+            currentMarkers = [];
+            
+            // Show all existing devices on this floor map
+            for (const [devId, pos] of Object.entries(devicePositions)) {
+                if (pos.buildingId === buildingId) {
+                    const dev = devices.find(d => d.id === devId);
+                    if (dev) {
+                        const marker = document.createElement('div');
+                        marker.className = `device-marker ${getDeviceMarkerClass(dev.type)}`;
+                        marker.style.position = 'absolute';
+                        marker.style.left = `${pos.x}%`;
+                        marker.style.top = `${pos.y}%`;
+                        marker.style.fontSize = '28px';
+                        marker.style.filter = 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))';
+                        marker.style.cursor = 'pointer';
+                        marker.innerHTML = getDeviceMarkerIcon(dev.type);
+                        marker.title = `${dev.name} (${getTypeDisplay(dev.type)})`;
+                        marker.onclick = (e) => {
+                            e.stopPropagation();
+                            alert(`${dev.name}\nLocation: ${pos.x}%, ${pos.y}%`);
+                        };
+                        imgContainer.appendChild(marker);
+                        currentMarkers.push(marker);
+                    }
+                }
+            }
+            
+            // Highlight the current device if it has a position
+            if (existingX !== null && existingY !== null) {
+                const activeMarker = document.createElement('div');
+                activeMarker.className = `device-marker ${getDeviceMarkerClass(devices.find(d => d.id === deviceId)?.type || 'cctv')}`;
+                activeMarker.style.position = 'absolute';
+                activeMarker.style.left = `${existingX}%`;
+                activeMarker.style.top = `${existingY}%`;
+                activeMarker.style.fontSize = '32px';
+                activeMarker.style.filter = 'drop-shadow(0 0 8px #1f6e8c)';
+                activeMarker.style.zIndex = '20';
+                activeMarker.innerHTML = getDeviceMarkerIcon(devices.find(d => d.id === deviceId)?.type || 'cctv');
+                activeMarker.title = "Current position (click to update)";
+                imgContainer.appendChild(activeMarker);
+                currentMarkers.push(activeMarker);
+                
+                document.getElementById('positionInfo').innerHTML = `📍 Current position: X: ${existingX}%, Y: ${existingY}%<br>Click on map to move device`;
+            } else {
+                document.getElementById('positionInfo').innerHTML = '📍 Click on the map to place this device';
+            }
+            
+            // Add click handler to place/move device
+            imgContainer.style.cursor = 'crosshair';
+            imgContainer.onclick = (e) => {
+                const rect = imgContainer.getBoundingClientRect();
+                const clickX = ((e.clientX - rect.left) / rect.width) * 100;
+                const clickY = ((e.clientY - rect.top) / rect.height) * 100;
+                const clampedX = Math.min(95, Math.max(5, clickX));
+                const clampedY = Math.min(95, Math.max(5, clickY));
+                
+                // Update position info
+                document.getElementById('positionInfo').innerHTML = `📍 Selected position: X: ${clampedX.toFixed(1)}%, Y: ${clampedY.toFixed(1)}%<br>Click "Save Position" to confirm`;
+                
+                // Store temporary position
+                window.tempPosition = { x: clampedX, y: clampedY, buildingId: buildingId };
+                
+                // Show temporary marker
+                const tempMarker = document.createElement('div');
+                tempMarker.className = `device-marker ${getDeviceMarkerClass(devices.find(d => d.id === deviceId)?.type || 'cctv')}`;
+                tempMarker.style.position = 'absolute';
+                tempMarker.style.left = `${clampedX}%`;
+                tempMarker.style.top = `${clampedY}%`;
+                tempMarker.style.fontSize = '32px';
+                tempMarker.style.filter = 'drop-shadow(0 0 8px #22c55e)';
+                tempMarker.style.opacity = '0.8';
+                tempMarker.innerHTML = getDeviceMarkerIcon(devices.find(d => d.id === deviceId)?.type || 'cctv');
+                tempMarker.title = "New position (pending save)";
+                
+                // Remove previous temp marker
+                if (window.tempMarkerElement) window.tempMarkerElement.remove();
+                window.tempMarkerElement = tempMarker;
+                imgContainer.appendChild(tempMarker);
+            };
+        };
+        
+        imgContainer.appendChild(img);
+        container.appendChild(imgContainer);
+    }
+
+    function saveDevicePosition() {
+        const deviceId = document.getElementById('currentDeviceId').value;
+        const buildingId = document.getElementById('buildingSelect').value;
+        if (!buildingId) { alert('Please select a building'); return; }
+        if (!window.tempPosition) { alert('Please click on the map to select a position'); return; }
+        
+        devicePositions[deviceId] = {
+            buildingId: buildingId,
+            x: window.tempPosition.x,
+            y: window.tempPosition.y
+        };
+        
+        closeFloorMapModal();
+        renderDeviceTable();
+        alert('Device position saved successfully!');
+    }
+
+    function closeFloorMapModal() {
+        document.getElementById('floorMapModal').classList.remove('active');
+        window.tempPosition = null;
+        window.tempMarkerElement = null;
+    }
+
+    function updateTotalDevicesCount() { document.getElementById('totalDevicesCount').innerText = `${devices.length} Total Devices`; }
+
+    function renderDeviceTable() {
+        const tbody = document.getElementById('deviceTableBody');
+        const start = (currentPage - 1) * itemsPerPage;
+        const pageItems = filteredDevices.slice(start, start + itemsPerPage);
+        if (pageItems.length === 0) { tbody.innerHTML = '<td><td colspan="7" class="empty-state">No devices match your filters</td></tr>'; document.getElementById('showingStart').innerText = '0'; document.getElementById('showingEnd').innerText = '0'; document.getElementById('totalFiltered').innerText = filteredDevices.length; return; }
+        tbody.innerHTML = pageItems.map(device => {
+            const pos = devicePositions[device.id];
+            const mapInfo = pos ? `${pos.buildingId} (${Math.round(pos.x)}%, ${Math.round(pos.y)}%)` : 'Not assigned';
+            return `<tr><td style="font-family:monospace;">${escapeHtml(device.id)}</td>
+                <td><strong>${escapeHtml(device.name)}</strong></td>
+                <td><span class="type-badge ${getTypeClass(device.type)}">${getTypeIcon(device.type)} ${getTypeDisplay(device.type)}</span></td>
+                <td>${escapeHtml(device.location)}</td>
+                <td><span class="${getStatusClass(device.status)}">${getStatusDisplay(device.status)}</span></td>
+                <td style="font-size:0.7rem; color:#64748b;">${mapInfo}</td>
+                <td class="action-buttons">
+                    <button class="btn-icon btn-edit" onclick="editDevice('${device.id}')" title="Edit"><i class="fas fa-edit"></i></button>
+                    <button class="btn-icon" onclick="openFloorMapModal('${device.id}')" title="Assign on Map" style="color:#1f6e8c;"><i class="fas fa-map-marker-alt"></i></button>
+                    <button class="btn-icon btn-delete" onclick="deleteDevice('${device.id}')" title="Delete"><i class="fas fa-trash-alt"></i></button>
+                </td>
+            </tr>`;
+        }).join('');
+        document.getElementById('showingStart').innerText = start + 1;
+        document.getElementById('showingEnd').innerText = Math.min(start + itemsPerPage, filteredDevices.length);
+        document.getElementById('totalFiltered').innerText = filteredDevices.length;
+        renderPagination(); updateTotalDevicesCount();
+    }
+
+    function renderPagination() { const total = Math.ceil(filteredDevices.length / itemsPerPage); const container = document.getElementById('paginationControls'); if (total <= 1) { container.innerHTML = ''; return; } let btns = ''; for (let i = 1; i <= total; i++) btns += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`; container.innerHTML = btns; }
+    function goToPage(p) { currentPage = p; renderDeviceTable(); }
+    function applyFilters() { const type = document.getElementById('filterType').value, status = document.getElementById('filterStatus').value, search = document.getElementById('filterSearch').value.trim().toLowerCase(); filteredDevices = devices.filter(d => (type === 'all' || d.type === type) && (status === 'all' || d.status === status) && (!search || d.name.toLowerCase().includes(search) || d.id.toLowerCase().includes(search) || d.location.toLowerCase().includes(search))); currentPage = 1; renderDeviceTable(); }
+    function resetFilters() { document.getElementById('filterType').value = 'all'; document.getElementById('filterStatus').value = 'all'; document.getElementById('filterSearch').value = ''; filteredDevices = [...devices]; currentPage = 1; renderDeviceTable(); }
+    function openAddModal() { isEditing = false; document.getElementById('modalIcon').innerHTML = '🖥️'; document.getElementById('modalTitle').innerText = 'Add New Device'; document.getElementById('editDeviceId').value = ''; document.getElementById('deviceName').value = ''; document.getElementById('deviceType').value = 'cctv'; document.getElementById('deviceStatus').value = 'active'; document.getElementById('deviceLocation').value = ''; document.getElementById('deviceDetails').value = ''; document.getElementById('deviceModal').classList.add('active'); }
+    function editDevice(deviceId) { const d = devices.find(d => d.id === deviceId); if (!d) return; isEditing = true; document.getElementById('modalIcon').innerHTML = '✏️'; document.getElementById('modalTitle').innerText = 'Edit Device'; document.getElementById('editDeviceId').value = d.id; document.getElementById('deviceName').value = d.name; document.getElementById('deviceType').value = d.type; document.getElementById('deviceStatus').value = d.status; document.getElementById('deviceLocation').value = d.location; document.getElementById('deviceDetails').value = d.details || ''; document.getElementById('deviceModal').classList.add('active'); }
+    function saveDevice() { const name = document.getElementById('deviceName').value.trim(), type = document.getElementById('deviceType').value, status = document.getElementById('deviceStatus').value, location = document.getElementById('deviceLocation').value.trim(), details = document.getElementById('deviceDetails').value.trim(); if (!name || !location) { alert('Please fill required fields'); return; } const editId = document.getElementById('editDeviceId').value, now = new Date(), lastUpdate = `${now.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' })} ago`; if (editId) { const idx = devices.findIndex(d => d.id === editId); if (idx !== -1) devices[idx] = { ...devices[idx], name, type, status, location, details, lastUpdate }; } else { const newId = generateId(); devices.unshift({ id: newId, name, type, status, location, details: details || 'New device', lastUpdate }); } closeModal(); applyFilters(); }
+    function deleteDevice(deviceId) { if (confirm('Delete this device?')) { devices = devices.filter(d => d.id !== deviceId); delete devicePositions[deviceId]; applyFilters(); } }
+    function closeModal() { document.getElementById('deviceModal').classList.remove('active'); isEditing = false; }
+    function escapeHtml(s) { return s ? s.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m])) : ''; }
+
+    function init() { devices = buildDevices(); filteredDevices = [...devices]; renderDeviceTable(); document.getElementById('filterSearch').addEventListener('keypress', e => { if (e.key === 'Enter') applyFilters(); }); }
+
+    window.applyFilters = applyFilters; window.resetFilters = resetFilters; window.goToPage = goToPage; window.openAddModal = openAddModal; window.editDevice = editDevice; window.deleteDevice = deleteDevice; window.saveDevice = saveDevice; window.closeModal = closeModal; window.openFloorMapModal = openFloorMapModal; window.closeFloorMapModal = closeFloorMapModal; window.saveDevicePosition = saveDevicePosition;
+    init();
+</script>
+</body>
+</html>

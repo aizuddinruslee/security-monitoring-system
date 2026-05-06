@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alert Management - Security Alerts with Video Controls</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: #eef2f7;
+            overflow-x: hidden;
+        }
+
+        /* App wrapper with sidebar */
+        .app-wrapper {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+            position: relative;
+        }
+
+        /* ========== SIDEBAR STYLES ========== */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 280px;
+            background: linear-gradient(180deg, #0f2c3b 0%, #0a1f2a 100%);
+            color: #e0edf5;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 100;
+            box-shadow: 2px 0 12px rgba(0, 0, 0, 0.08);
+            overflow-y: auto;
+        }
+
+        .sidebar.closed {
+            transform: translateX(-100%);
+        }
+
+        .sidebar-header {
+            padding: 1.8rem 1.5rem 1.5rem 1.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 1.5rem;
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: white;
+        }
+
+        .sidebar-header p {
+            font-size: 0.7rem;
+            opacity: 0.7;
+            margin-top: 0.3rem;
+        }
+
+        .nav-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            padding: 0 1rem;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            padding: 0.75rem 1rem;
+            border-radius: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #cbdce6;
+            font-weight: 500;
+            font-size: 0.9rem;
+            text-decoration: none;
+            background: none;
+            border: none;
+            width: 100%;
+            text-align: left;
+        }
+
+        .nav-item:hover {
+            background: rgba(255,255,255,0.08);
+            color: white;
+        }
+
+        .nav-item.active {
+            background: #1f6e8c;
+            color: white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        .nav-item span {
+            font-size: 1.2rem;
+            width: 24px;
+            text-align: center;
+        }
+
+        .sidebar-footer {
+            padding: 20px;
+            margin-top: auto;
+        }
+
+        .toggle-sidebar-btn {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            padding: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .toggle-sidebar-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .sidebar-toggle-float {
+            position: fixed;
+            left: 20px;
+            bottom: 25px;
+            background: #1f6e8c;
+            border: none;
+            color: white;
+            font-size: 1.3rem;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: all 0.2s;
+            z-index: 101;
+            border: 2px solid white;
+        }
+
+        .sidebar-toggle-float:hover {
+            background: #0e5775;
+            transform: scale(1.03);
+        }
+
+        .sidebar-toggle-float.show {
+            display: flex;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 2rem 1.5rem;
+            transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-left: 280px;
+            width: calc(100% - 280px);
+            min-height: 100vh;
+        }
+
+        .main-content.full-width {
+            margin-left: 0;
+            width: 100%;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .title-section h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #1a2a3f, #0f212e);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+
+        .title-section p {
+            color: #4a627a;
+            font-size: 0.85rem;
+            margin-top: 4px;
+        }
+
+        .alert-badge {
+            background: #fee2e2;
+            color: #b91c1c;
+            padding: 0.3rem 0.9rem;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .filter-card {
+            background: white;
+            border-radius: 1.25rem;
+            border: 1px solid #e2e8f0;
+            padding: 1rem 1.5rem;
+            margin-bottom: 1.8rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        }
+
+        .filter-title {
+            font-weight: 600;
+            color: #1e2f3e;
+            margin-bottom: 0.8rem;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 1rem;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .filter-group label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #5e7e9c;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .filter-group input, .filter-group select {
+            padding: 0.55rem 0.8rem;
+            border: 1px solid #cfdde8;
+            border-radius: 0.8rem;
+            font-size: 0.85rem;
+            background: white;
+            transition: all 0.2s;
+        }
+
+        .filter-group input:focus, .filter-group select:focus {
+            outline: none;
+            border-color: #1f6e8c;
+            box-shadow: 0 0 0 3px rgba(31,110,140,0.1);
+        }
+
+        .filter-actions {
+            display: flex;
+            gap: 0.6rem;
+            align-items: center;
+        }
+
+        .btn-primary, .btn-secondary {
+            padding: 0.55rem 1.2rem;
+            border-radius: 2rem;
+            font-weight: 600;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            white-space: nowrap;
+        }
+
+        .btn-primary {
+            background: #1f6e8c;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0e5775;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: #eef2fa;
+            color: #4a627a;
+            border: 1px solid #cfdde8;
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        .log-card {
+            background: white;
+            border-radius: 1.25rem;
+            border: 1px solid #e2e8f0;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        }
+
+        .log-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid #edf2f7;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+            background: #fafcff;
+        }
+
+        .log-header h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #1e2f3e;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 550px;
+            overflow-y: auto;
+        }
+
+        .alert-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            min-width: 700px;
+        }
+
+        .alert-table th {
+            text-align: left;
+            padding: 1rem 1rem;
+            background: #f8fafd;
+            color: #5e7e9c;
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #e9eef3;
+            position: sticky;
+            top: 0;
+            background: #f8fafd;
+        }
+
+        .alert-table td {
+            padding: 0.9rem 1rem;
+            border-bottom: 1px solid #f0f4f9;
+            vertical-align: middle;
+        }
+
+        .alert-table tr {
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .alert-table tr:hover {
+            background: #fafcff;
+        }
+
+        .status-active {
+            background: #fee2e2;
+            color: #b91c1c;
+            padding: 0.2rem 0.7rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .status-resolved {
+            background: #dcfce7;
+            color: #15803d;
+            padding: 0.2rem 0.7rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .note-indicator {
+            color: #f59e0b;
+            font-size: 0.7rem;
+            margin-left: 0.5rem;
+        }
+
+        .system-badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            margin-left: 0.5rem;
+        }
+
+        .system-cctv { background: #dbeafe; color: #1e40af; }
+        .system-drone { background: #dcfce7; color: #166534; }
+        .system-door { background: #fed7aa; color: #9a3412; }
+        .system-window { background: #e0e7ff; color: #3730a3; }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #8199af;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 1.2rem;
+            border-top: 1px solid #edf2f7;
+        }
+
+        .page-btn {
+            padding: 0.4rem 0.8rem;
+            border: 1px solid #cfdde8;
+            background: white;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+
+        .page-btn.active {
+            background: #1f6e8c;
+            color: white;
+            border-color: #1f6e8c;
+        }
+
+        .page-btn:hover:not(.active) {
+            background: #eef2fa;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            visibility: hidden;
+            opacity: 0;
+            transition: all 0.2s ease;
+        }
+
+        .modal-overlay.active {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .modal-container {
+            background: white;
+            border-radius: 1.5rem;
+            width: 90%;
+            max-width: 850px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.3);
+            transform: scale(0.95);
+            transition: transform 0.2s ease;
+        }
+
+        .modal-overlay.active .modal-container {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 1.2rem 1.5rem;
+            background: #1f6e8c;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .modal-header h3 {
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            opacity: 0.8;
+            transition: opacity 0.2s;
+        }
+
+        .modal-close:hover {
+            opacity: 1;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        .video-container {
+            background: #000;
+            border-radius: 1rem;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        .simulated-video {
+            width: 100%;
+            background: #0a0a0a;
+            position: relative;
+        }
+
+        .simulated-video canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-timestamp-overlay {
+            position: absolute;
+            bottom: 10px;
+            right: 15px;
+            background: rgba(0,0,0,0.7);
+            color: #0f0;
+            font-family: monospace;
+            font-size: 0.7rem;
+            padding: 3px 8px;
+            border-radius: 6px;
+            z-index: 5;
+        }
+
+        .video-label {
+            position: absolute;
+            top: 10px;
+            left: 15px;
+            background: rgba(185,28,28,0.8);
+            color: white;
+            font-size: 0.7rem;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+            z-index: 5;
+        }
+
+        /* Video Controls */
+        .video-controls {
+            padding: 1rem;
+            background: #f8fafc;
+            border-top: 1px solid #edf2f7;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .slider-container span {
+            font-size: 0.7rem;
+            color: #64748b;
+            font-family: monospace;
+        }
+
+        .video-slider {
+            flex: 1;
+            height: 4px;
+            -webkit-appearance: none;
+            background: #cfdde8;
+            border-radius: 4px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .video-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #1f6e8c;
+            cursor: pointer;
+        }
+
+        .seek-buttons {
+            display: flex;
+            gap: 0.6rem;
+        }
+
+        .seek-btn {
+            background: #e2e8f0;
+            border: none;
+            padding: 0.4rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .seek-btn:hover {
+            background: #cbd5e1;
+        }
+
+        .alert-info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .info-card {
+            background: #f8fafc;
+            border-radius: 0.8rem;
+            padding: 0.8rem;
+        }
+
+        .info-card p {
+            margin-bottom: 0.4rem;
+            font-size: 0.8rem;
+        }
+
+        .alert-detail {
+            background: #f8fafc;
+            padding: 0.8rem;
+            border-radius: 0.8rem;
+            margin: 1rem 0;
+            font-size: 0.85rem;
+        }
+
+        .note-textarea {
+            width: 100%;
+            padding: 0.8rem;
+            border: 1px solid #cfdde8;
+            border-radius: 0.8rem;
+            font-family: inherit;
+            font-size: 0.85rem;
+            resize: vertical;
+            margin: 0.5rem 0;
+        }
+
+        .note-textarea:focus {
+            outline: none;
+            border-color: #1f6e8c;
+            box-shadow: 0 0 0 3px rgba(31,110,140,0.1);
+        }
+
+        .modal-footer {
+            padding: 1rem 1.5rem 1.5rem;
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.8rem;
+            border-top: 1px solid #edf2f7;
+        }
+
+        .btn-resolve-modal {
+            background: #22c55e;
+            color: white;
+            border: none;
+            padding: 0.55rem 1.2rem;
+            border-radius: 2rem;
+            font-weight: 600;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-resolve-modal:hover {
+            background: #16a34a;
+        }
+
+        .btn-save-modal {
+            background: #f59e0b;
+            color: white;
+            border: none;
+            padding: 0.55rem 1.2rem;
+            border-radius: 2rem;
+            font-weight: 600;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-save-modal:hover {
+            background: #d97706;
+        }
+
+        @media (max-width: 900px) {
+            .main-content {
+                padding: 1rem;
+                margin-left: 0;
+                width: 100%;
+            }
+            .sidebar {
+                position: fixed;
+                z-index: 200;
+            }
+            .filter-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .alert-info-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app-wrapper">
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2>🔐 AccessHub</h2>
+            <p>Security Control Panel</p>
+        </div>
+        <div class="nav-menu">
+            <button class="nav-item" data-page="dashboard"><span>📊</span> Dashboard</button>
+            <!--<button class="nav-item" data-page="history"><span>📜</span> History Log</button>-->
+            <button class="nav-item active" data-page="alert"><span>⚠️</span> Alert Management</button>
+            <button class="nav-item" data-page="cctv"><span>📹</span> CCTV Footage</button>
+            <button class="nav-item" data-page="user"><span>👥</span> Manage User</button>
+            <button class="nav-item" data-page="device"><span>🚪</span> Manage Device</button>
+            <button class="nav-item" data-page="building"><span>🏢</span> Manage Building</button>
+        </div>
+        <div class="sidebar-footer">
+            <button class="toggle-sidebar-btn" id="toggleSidebarBtn"><i class="fas fa-chevron-left"></i> Hide Menu</button>
+        </div>
+    </div>
+
+    <button class="sidebar-toggle-float" id="floatToggleBtn">☰</button>
+
+    <div class="main-content" id="mainContent">
+        <div class="container">
+            <div class="page-header">
+                <div class="title-section">
+                    <h1>⚠️ Alert Management</h1>
+                    <p>Double-click any row to view video footage with playback controls</p>
+                </div>
+                <div class="alert-badge" id="activeAlertCount">0 Active Alerts</div>
+            </div>
+
+            <div class="filter-card">
+                <div class="filter-title">🔍 Filter Alerts</div>
+                <div class="filter-row">
+                    <div class="filter-group">
+                        <label>System Type</label>
+                        <select id="filterSystem">
+                            <option value="all">All Systems</option>
+                            <option value="cctv">📹 CCTV Camera</option>
+                            <option value="drone">🚁 Drone</option>
+                            <option value="door">🚪 Access Door</option>
+                            <option value="window">🪟 Window Sensor</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>Status</label>
+                        <select id="filterStatus">
+                            <option value="all">All Status</option>
+                            <option value="active">Active</option>
+                            <option value="resolved">Resolved</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>Start Date</label>
+                        <input type="date" id="filterStartDate">
+                    </div>
+                    <div class="filter-group">
+                        <label>End Date</label>
+                        <input type="date" id="filterEndDate">
+                    </div>
+                    <div class="filter-actions">
+                        <button class="btn-primary" onclick="applyFilters()">Apply</button>
+                        <button class="btn-secondary" onclick="resetFilters()">Reset</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="log-card">
+                <div class="log-header">
+                    <h3>📋 Alert Log <span style="font-size:0.7rem;">(double-click to view video)</span></h3>
+                    <div>showing <span id="showingStart">0</span>-<span id="showingEnd">0</span> of <span id="totalFiltered">0</span></div>
+                </div>
+                <div class="table-wrapper">
+                    <table class="alert-table" id="alertTable">
+                        <thead><tr><th>Date & Time</th><th>System / Device</th><th>Alert Message</th><th>Status</th></tr></thead>
+                        <tbody id="alertTableBody"><tr><td colspan="4" class="empty-state">Loading alerts...</td></tr></tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="paginationControls"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="alertModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3><span>🎥</span> <span id="modalTitle">Alert Details with Video Footage</span></h3>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="video-container" id="videoContainer"></div>
+            <div class="video-controls" id="videoControls" style="display: none;">
+                <div class="slider-container">
+                    <span id="currentTime">00:00</span>
+                    <input type="range" id="videoSlider" class="video-slider" min="0" max="100" value="0">
+                    <span id="totalTime">00:00</span>
+                </div>
+                <div class="seek-buttons">
+                    <button class="seek-btn" id="seekBack10">-10 sec</button>
+                    <button class="seek-btn" id="seekForward10">+10 sec</button>
+                </div>
+            </div>
+            <div class="alert-info-grid">
+                <div class="info-card"><p><strong>System:</strong> <span id="modalSystem">-</span></p><p><strong>Device:</strong> <span id="modalDevice">-</span></p></div>
+                <div class="info-card"><p><strong>Time:</strong> <span id="modalTime">-</span></p><p><strong>Status:</strong> <span id="modalStatus">-</span></p></div>
+            </div>
+            <p><strong>Alert Message:</strong> <span id="modalMessage">-</span></p>
+            <div class="alert-detail">
+                <strong><i class="fas fa-sticky-note"></i> Notes:</strong>
+                <div id="modalNoteDisplay" style="margin-top: 8px;">No notes added yet.</div>
+                <textarea id="modalNoteInput" class="note-textarea" rows="3" placeholder="Add your notes here..."></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" onclick="closeModal()">Close</button>
+            <button class="btn-save-modal" id="saveNoteBtn"><i class="fas fa-save"></i> Save Note</button>
+            <button class="btn-resolve-modal" id="resolveFromModalBtn"><i class="fas fa-check-circle"></i> Resolve Alert</button>
+        </div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+<script>
+    // Sidebar
+    const sidebar = document.getElementById('sidebar');
+    const mainContent = document.getElementById('mainContent');
+    const toggleSidebarBtn = document.getElementById('toggleSidebarBtn');
+    const floatToggleBtn = document.getElementById('floatToggleBtn');
+    let sidebarOpen = true;
+    function setSidebarOpen(isOpen) {
+        sidebarOpen = isOpen;
+        if (isOpen) { sidebar.classList.remove('closed'); mainContent.classList.remove('full-width'); floatToggleBtn.classList.remove('show'); }
+        else { sidebar.classList.add('closed'); mainContent.classList.add('full-width'); floatToggleBtn.classList.add('show'); }
+        localStorage.setItem('sidebarOpen', sidebarOpen);
+    }
+    toggleSidebarBtn.addEventListener('click', () => setSidebarOpen(false));
+    floatToggleBtn.addEventListener('click', () => setSidebarOpen(true));
+    if (localStorage.getItem('sidebarOpen') === 'false') setSidebarOpen(false); else setSidebarOpen(true);
+
+    // Navigation
+    const navItems = document.querySelectorAll('.nav-item');
+    const pages = { dashboard: 'dashboard.html', history: 'history.html', alert: 'alert.html', cctv: 'cctv.html', user: 'user.html', device: 'device.html' , building: 'building.html' };
+    navItems.forEach(item => {
+        item.addEventListener('click', () => { const page = item.getAttribute('data-page'); if (pages[page]) window.location.href = pages[page]; });
+    });
+
+    // Alert Data
+    let alerts = [], filteredAlerts = [], currentPage = 1;
+    const itemsPerPage = 15;
+    let currentAlertId = null, currentVideoCleanup = null, currentAnimationId = null, currentProgress = 0, isPlaying = false, currentDuration = 120;
+
+    function generateId() { return Date.now() + '-' + Math.random().toString(36).substr(2, 8); }
+    function getStatusClass(status) { return status === 'active' ? 'status-active' : 'status-resolved'; }
+    function getSystemBadgeClass(system) {
+        const classes = { 'cctv': 'system-cctv', 'drone': 'system-drone', 'door': 'system-door', 'window': 'system-window' };
+        return classes[system] || 'system-cctv';
+    }
+    function getSystemIcon(system) { const icons = { 'cctv': '📹', 'drone': '🚁', 'door': '🚪', 'window': '🪟' }; return icons[system] || '🔧'; }
+    function formatTime(seconds) { const mins = Math.floor(seconds / 60); const secs = Math.floor(seconds % 60); return `${mins}:${String(secs).padStart(2, '0')}`; }
+
+    function createSimulatedVideoWithControls(deviceName, systemType, onProgressUpdate) {
+        const container = document.createElement('div');
+        container.className = 'simulated-video';
+        const canvas = document.createElement('canvas');
+        canvas.width = 800; canvas.height = 450;
+        canvas.style.width = '100%'; canvas.style.height = 'auto';
+        const ctx = canvas.getContext('2d');
+        let frame = 0, animationId, startTime = Date.now();
+        let currentProgressLocal = 0;
+
+        function draw() {
+            if (!canvas.isConnected) return;
+            if (isPlaying) {
+                const elapsed = (Date.now() - startTime) / 1000;
+                currentProgressLocal = Math.min(1, elapsed / currentDuration);
+                if (onProgressUpdate) onProgressUpdate(currentProgressLocal * currentDuration);
+                if (currentProgressLocal >= 1) {
+                    currentProgressLocal = 0;
+                    startTime = Date.now();
+                }
+            }
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            frame++;
+            const hue = (frame * 2) % 360;
+            ctx.strokeStyle = `hsl(${hue}, 70%, 55%)`;
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < canvas.width; i += 80) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke(); }
+            for (let i = 0; i < canvas.height; i += 60) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke(); }
+            ctx.fillStyle = `rgba(100, 200, 255, 0.3)`;
+            for (let i = 0; i < 6; i++) ctx.fillRect(60 + i * 90 + Math.sin(frame * 0.03) * 8, canvas.height - 70, 12, 12);
+            ctx.fillStyle = `rgba(255, 100, 100, ${0.4 + Math.sin(frame * 0.1) * 0.2})`;
+            ctx.beginPath(); ctx.arc(canvas.width/1.8 + Math.sin(frame * 0.02) * 15, canvas.height/2 + 25, 30, 0, Math.PI * 2); ctx.fill();
+            ctx.font = "bold 18px monospace"; ctx.fillStyle = "#0f0"; ctx.fillText(`LIVE: ${deviceName}`, 15, 40);
+            ctx.font = "12px monospace"; ctx.fillStyle = "#ffaa44";
+            const now = new Date();
+            ctx.fillText(now.toLocaleTimeString() + " UTC+8", 15, 70);
+            ctx.fillStyle = "#ff4444"; ctx.fillText("● REC ●", canvas.width - 60, 40);
+            ctx.fillStyle = `rgba(255, 0, 0, ${0.3 + Math.sin(frame * 0.1) * 0.2})`;
+            ctx.fillRect(0, canvas.height - 6, canvas.width * currentProgressLocal, 6);
+            animationId = requestAnimationFrame(draw);
+        }
+        draw();
+        const cleanup = () => { if (animationId) cancelAnimationFrame(animationId); };
+        const ts = document.createElement('div'); ts.className = 'video-timestamp-overlay'; ts.innerHTML = new Date().toLocaleTimeString();
+        const label = document.createElement('div'); label.className = 'video-label'; label.innerHTML = systemType.toUpperCase() + ' FOOTAGE';
+        container.appendChild(canvas); container.appendChild(ts); container.appendChild(label);
+        const interval = setInterval(() => { if (ts && ts.isConnected) ts.innerHTML = new Date().toLocaleTimeString(); else clearInterval(interval); }, 1000);
+        return { element: container, cleanup: () => { cleanup(); clearInterval(interval); } };
+    }
+
+    function startPlayback(onUpdate) {
+        isPlaying = true;
+        const interval = setInterval(() => {
+            if (isPlaying && currentProgress < currentDuration) {
+                currentProgress += 0.5;
+                if (currentProgress >= currentDuration) currentProgress = 0;
+                if (onUpdate) onUpdate(currentProgress);
+            }
+        }, 500);
+        return interval;
+    }
+
+    function buildAlerts() {
+        const alertList = [];
+        const alertData = [
+            { datetime: "2025-04-30 08:23", system: "cctv", device: "Main Entrance Camera", message: "Invalid credential swipe - 3 failed attempts", status: "active", note: "" },
+            { datetime: "2025-04-30 09:47", system: "door", device: "Server Room Access Door", message: "Forced entry attempt detected", status: "active", note: "" },
+            { datetime: "2025-04-30 10:12", system: "door", device: "Emergency Exit Door", message: "Door held open for > 60 seconds", status: "active", note: "Security notified" },
+            { datetime: "2025-04-30 11:05", system: "cctv", device: "East Wing Camera", message: "Tamper detected on card reader", status: "active", note: "" },
+            { datetime: "2025-04-30 12:30", system: "drone", device: "Perimeter Drone DR-01", message: "Network timeout - controller offline", status: "resolved", note: "Fixed by IT team" },
+            { datetime: "2025-04-29 22:15", system: "door", device: "North Access Door", message: "Access denied - multiple attempts", status: "resolved", note: "False alarm" },
+            { datetime: "2025-04-29 18:40", system: "cctv", device: "Main Entrance Camera", message: "Tailgate detection", status: "active", note: "" },
+            { datetime: "2025-04-29 14:20", system: "window", device: "Lab 5 Window Sensor", message: "Sensor malfunction", status: "resolved", note: "Recalibrated" },
+            { datetime: "2025-04-28 16:45", system: "drone", device: "Drone Patrol DR-02", message: "Unauthorized access attempt", status: "active", note: "Patrol dispatched" },
+            { datetime: "2025-04-27 11:30", system: "cctv", device: "Data Center Camera", message: "Temperature sensor alert", status: "resolved", note: "" },
+            { datetime: "2025-04-26 19:20", system: "window", device: "East Wing Window", message: "Window forced open - breach detected", status: "active", note: "" }
+        ];
+        alertData.forEach(alert => alertList.push({ id: generateId(), datetime: alert.datetime, system: alert.system, device: alert.device, message: alert.message, status: alert.status, note: alert.note }));
+        alertList.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+        return alertList;
+    }
+
+    function updateActiveAlertCount() {
+        document.getElementById('activeAlertCount').innerText = `${alerts.filter(a => a.status === 'active').length} Active Alerts`;
+    }
+
+    let playbackInterval = null;
+    function openPopupWithAlert(alertId) {
+        const alert = alerts.find(a => a.id === alertId);
+        if (!alert) return;
+        if (currentVideoCleanup) { currentVideoCleanup(); currentVideoCleanup = null; }
+        if (playbackInterval) { clearInterval(playbackInterval); playbackInterval = null; }
+        currentAlertId = alertId;
+        currentProgress = 0;
+        isPlaying = true;
+        
+        const systemIcon = getSystemIcon(alert.system);
+        document.getElementById('modalSystem').innerHTML = `<span class="system-badge ${getSystemBadgeClass(alert.system)}">${systemIcon} ${alert.system.toUpperCase()}</span>`;
+        document.getElementById('modalDevice').innerText = alert.device;
+        document.getElementById('modalMessage').innerText = alert.message;
+        document.getElementById('modalTime').innerText = alert.datetime;
+        document.getElementById('modalStatus').innerHTML = `<span class="${getStatusClass(alert.status)}">${alert.status.toUpperCase()}</span>`;
+        document.getElementById('modalNoteDisplay').innerHTML = alert.note || '<span style="color:#8199af;">No notes yet</span>';
+        document.getElementById('modalNoteInput').value = alert.note || '';
+        
+        const videoContainer = document.getElementById('videoContainer');
+        const { element, cleanup } = createSimulatedVideoWithControls(alert.device, alert.system, (progressSec) => {
+            currentProgress = progressSec;
+            const slider = document.getElementById('videoSlider');
+            const currentTimeSpan = document.getElementById('currentTime');
+            if (slider) slider.value = (currentProgress / currentDuration) * 100;
+            if (currentTimeSpan) currentTimeSpan.innerText = formatTime(currentProgress);
+        });
+        videoContainer.innerHTML = '';
+        videoContainer.appendChild(element);
+        currentVideoCleanup = cleanup;
+        
+        const videoControls = document.getElementById('videoControls');
+        videoControls.style.display = 'flex';
+        const slider = document.getElementById('videoSlider');
+        const currentTimeSpan = document.getElementById('currentTime');
+        const totalTimeSpan = document.getElementById('totalTime');
+        totalTimeSpan.innerText = formatTime(currentDuration);
+        currentTimeSpan.innerText = formatTime(0);
+        slider.value = 0;
+        
+        // Remove old listeners and add new ones
+        const newSlider = slider.cloneNode(true);
+        slider.parentNode.replaceChild(newSlider, slider);
+        newSlider.addEventListener('input', (e) => {
+            isPlaying = false;
+            if (playbackInterval) { clearInterval(playbackInterval); playbackInterval = null; }
+            currentProgress = (e.target.value / 100) * currentDuration;
+            currentTimeSpan.innerText = formatTime(currentProgress);
+            // Recreate video at new position
+            if (currentVideoCleanup) currentVideoCleanup();
+            const { element: newElem, cleanup: newCleanup } = createSimulatedVideoWithControls(alert.device, alert.system, (progressSec) => {
+                currentProgress = progressSec;
+                const sl = document.getElementById('videoSlider');
+                if (sl) sl.value = (currentProgress / currentDuration) * 100;
+                if (document.getElementById('currentTime')) document.getElementById('currentTime').innerText = formatTime(currentProgress);
+            });
+            videoContainer.innerHTML = '';
+            videoContainer.appendChild(newElem);
+            currentVideoCleanup = newCleanup;
+        });
+        
+        const seekBackBtn = document.getElementById('seekBack10');
+        const seekForwardBtn = document.getElementById('seekForward10');
+        const newBackBtn = seekBackBtn.cloneNode(true);
+        const newForwardBtn = seekForwardBtn.cloneNode(true);
+        seekBackBtn.parentNode.replaceChild(newBackBtn, seekBackBtn);
+        seekForwardBtn.parentNode.replaceChild(newForwardBtn, seekForwardBtn);
+        
+        newBackBtn.addEventListener('click', () => {
+            isPlaying = false;
+            if (playbackInterval) { clearInterval(playbackInterval); playbackInterval = null; }
+            currentProgress = Math.max(0, currentProgress - 10);
+            const newSliderVal = (currentProgress / currentDuration) * 100;
+            document.getElementById('videoSlider').value = newSliderVal;
+            document.getElementById('currentTime').innerText = formatTime(currentProgress);
+            if (currentVideoCleanup) currentVideoCleanup();
+            const { element: newElem, cleanup: newCleanup } = createSimulatedVideoWithControls(alert.device, alert.system, (progressSec) => {
+                currentProgress = progressSec;
+                const sl = document.getElementById('videoSlider');
+                if (sl) sl.value = (currentProgress / currentDuration) * 100;
+                if (document.getElementById('currentTime')) document.getElementById('currentTime').innerText = formatTime(currentProgress);
+            });
+            videoContainer.innerHTML = '';
+            videoContainer.appendChild(newElem);
+            currentVideoCleanup = newCleanup;
+        });
+        
+        newForwardBtn.addEventListener('click', () => {
+            isPlaying = false;
+            if (playbackInterval) { clearInterval(playbackInterval); playbackInterval = null; }
+            currentProgress = Math.min(currentDuration, currentProgress + 10);
+            const newSliderVal = (currentProgress / currentDuration) * 100;
+            document.getElementById('videoSlider').value = newSliderVal;
+            document.getElementById('currentTime').innerText = formatTime(currentProgress);
+            if (currentVideoCleanup) currentVideoCleanup();
+            const { element: newElem, cleanup: newCleanup } = createSimulatedVideoWithControls(alert.device, alert.system, (progressSec) => {
+                currentProgress = progressSec;
+                const sl = document.getElementById('videoSlider');
+                if (sl) sl.value = (currentProgress / currentDuration) * 100;
+                if (document.getElementById('currentTime')) document.getElementById('currentTime').innerText = formatTime(currentProgress);
+            });
+            videoContainer.innerHTML = '';
+            videoContainer.appendChild(newElem);
+            currentVideoCleanup = newCleanup;
+        });
+        
+        document.getElementById('alertModal').classList.add('active');
+    }
+    
+    function closeModal() {
+        if (currentVideoCleanup) { currentVideoCleanup(); currentVideoCleanup = null; }
+        if (playbackInterval) { clearInterval(playbackInterval); playbackInterval = null; }
+        document.getElementById('alertModal').classList.remove('active');
+        currentAlertId = null;
+        isPlaying = false;
+    }
+    
+    function saveNoteFromModal() {
+        if (currentAlertId) {
+            const alert = alerts.find(a => a.id === currentAlertId);
+            if (alert) {
+                alert.note = document.getElementById('modalNoteInput').value;
+                const filteredAlert = filteredAlerts.find(a => a.id === currentAlertId);
+                if (filteredAlert) filteredAlert.note = alert.note;
+                renderAlertTable();
+            }
+        }
+    }
+    
+    function resolveAlertFromModal() {
+        if (currentAlertId) {
+            const alert = alerts.find(a => a.id === currentAlertId);
+            if (alert && alert.status === 'active') {
+                alert.status = 'resolved';
+                const filteredAlert = filteredAlerts.find(a => a.id === currentAlertId);
+                if (filteredAlert) filteredAlert.status = 'resolved';
+                renderAlertTable();
+                updateActiveAlertCount();
+                closeModal();
+            }
+        }
+    }
+    
+    function renderAlertTable() {
+        const tbody = document.getElementById('alertTableBody');
+        const start = (currentPage - 1) * itemsPerPage;
+        const pageItems = filteredAlerts.slice(start, start + itemsPerPage);
+        if (pageItems.length === 0) { tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No alerts match your filters</td></td>'; document.getElementById('showingStart').innerText = '0'; document.getElementById('showingEnd').innerText = '0'; document.getElementById('totalFiltered').innerText = filteredAlerts.length; return; }
+        tbody.innerHTML = pageItems.map(alert => `<tr ondblclick="openPopupWithAlert('${alert.id}')"><td style="white-space:nowrap;">${escapeHtml(alert.datetime)}</td><td><span class="system-badge ${getSystemBadgeClass(alert.system)}">${alert.system.toUpperCase()}</span> <span>${escapeHtml(alert.device)}</span>${alert.note ? '<span class="note-indicator"><i class="fas fa-sticky-note"></i></span>' : ''}</td><td>${escapeHtml(alert.message)}</td><td><span class="${getStatusClass(alert.status)}">${alert.status.toUpperCase()}</span></td></tr>`).join('');
+        document.getElementById('showingStart').innerText = filteredAlerts.length === 0 ? 0 : start + 1;
+        document.getElementById('showingEnd').innerText = Math.min(start + itemsPerPage, filteredAlerts.length);
+        document.getElementById('totalFiltered').innerText = filteredAlerts.length;
+        renderPagination();
+        updateActiveAlertCount();
+    }
+    
+    function renderPagination() {
+        const totalPages = Math.ceil(filteredAlerts.length / itemsPerPage);
+        const container = document.getElementById('paginationControls');
+        if (totalPages <= 1) { container.innerHTML = ''; return; }
+        let buttons = '';
+        for (let i = 1; i <= totalPages; i++) buttons += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+        container.innerHTML = buttons;
+    }
+    
+    function goToPage(page) { currentPage = page; renderAlertTable(); }
+    function applyFilters() {
+        const systemFilter = document.getElementById('filterSystem').value;
+        const statusFilter = document.getElementById('filterStatus').value;
+        const startDate = document.getElementById('filterStartDate').value;
+        const endDate = document.getElementById('filterEndDate').value;
+        filteredAlerts = alerts.filter(alert => {
+            if (systemFilter !== 'all' && alert.system !== systemFilter) return false;
+            if (statusFilter !== 'all' && alert.status !== statusFilter) return false;
+            if (startDate || endDate) {
+                const alertDateStr = alert.datetime.split(' ')[0];
+                if (startDate && alertDateStr < startDate) return false;
+                if (endDate && alertDateStr > endDate) return false;
+            }
+            return true;
+        });
+        currentPage = 1;
+        renderAlertTable();
+    }
+    function resetFilters() {
+        document.getElementById('filterSystem').value = 'all';
+        document.getElementById('filterStatus').value = 'all';
+        document.getElementById('filterStartDate').value = '';
+        document.getElementById('filterEndDate').value = '';
+        filteredAlerts = [...alerts];
+        currentPage = 1;
+        renderAlertTable();
+    }
+    function escapeHtml(str) { if (!str) return ''; return str.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m])); }
+    function init() { alerts = buildAlerts(); filteredAlerts = [...alerts]; renderAlertTable(); document.getElementById('saveNoteBtn').addEventListener('click', saveNoteFromModal); document.getElementById('resolveFromModalBtn').addEventListener('click', resolveAlertFromModal); }
+    
+    window.applyFilters = applyFilters; window.resetFilters = resetFilters; window.goToPage = goToPage; window.openPopupWithAlert = openPopupWithAlert; window.closeModal = closeModal;
+    init();
+</script>
+</body>
+</html>

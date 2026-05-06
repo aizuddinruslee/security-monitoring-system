@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Building Management - Floor Maps</title>
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: #eef2f7;
+            overflow-x: hidden;
+        }
+
+        .app-wrapper {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+            position: relative;
+        }
+
+        /* ========== SIDEBAR STYLES ========== */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 280px;
+            background: linear-gradient(180deg, #0f2c3b 0%, #0a1f2a 100%);
+            color: #e0edf5;
+            transition: transform 0.3s;
+            z-index: 100;
+            box-shadow: 2px 0 12px rgba(0,0,0,0.08);
+            overflow-y: auto;
+        }
+        .sidebar.closed { transform: translateX(-100%); }
+        .sidebar-header { padding: 1.8rem 1.5rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .sidebar-header h2 { font-size: 1.3rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; color: white; }
+        .sidebar-header p { font-size: 0.7rem; opacity: 0.7; }
+        .nav-menu { display: flex; flex-direction: column; gap: 0.3rem; padding: 0 1rem; }
+        .nav-item { display: flex; align-items: center; gap: 0.9rem; padding: 0.75rem 1rem; border-radius: 0.9rem; cursor: pointer; color: #cbdce6; font-weight: 500; font-size: 0.9rem; background: none; border: none; width: 100%; text-align: left; }
+        .nav-item:hover { background: rgba(255,255,255,0.08); color: white; }
+        .nav-item.active { background: #1f6e8c; color: white; }
+        .nav-item span { font-size: 1.2rem; width: 24px; text-align: center; }
+        .sidebar-footer { padding: 20px; margin-top: auto; }
+        .toggle-sidebar-btn { width: 100%; background: rgba(255,255,255,0.1); border: none; color: white; padding: 12px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.85rem; }
+        .sidebar-toggle-float { position: fixed; left: 20px; bottom: 25px; background: #1f6e8c; border: none; color: white; font-size: 1.3rem; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; display: none; align-items: center; justify-content: center; z-index: 101; border: 2px solid white; }
+        .sidebar-toggle-float.show { display: flex; }
+        .main-content { flex: 1; padding: 2rem 1.5rem; transition: margin-left 0.3s; margin-left: 280px; width: calc(100% - 280px); min-height: 100vh; }
+        .main-content.full-width { margin-left: 0; width: 100%; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+        .title-section h1 { font-size: 1.8rem; font-weight: 700; background: linear-gradient(135deg, #1a2a3f, #0f212e); background-clip: text; -webkit-background-clip: text; color: transparent; }
+        .title-section p { color: #4a627a; font-size: 0.85rem; margin-top: 4px; }
+        .building-badge { background: #e0f2fe; color: #0284c7; padding: 0.3rem 0.9rem; border-radius: 30px; font-size: 0.75rem; font-weight: 600; }
+        .filter-card { background: white; border-radius: 1.25rem; border: 1px solid #e2e8f0; padding: 1rem 1.5rem; margin-bottom: 1.8rem; }
+        .filter-title { font-weight: 600; color: #1e2f3e; margin-bottom: 0.8rem; font-size: 0.9rem; }
+        .filter-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; }
+        .filter-group { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-width: 150px; }
+        .filter-group label { font-size: 0.7rem; font-weight: 600; color: #5e7e9c; text-transform: uppercase; }
+        .filter-group input, .filter-group select { padding: 0.55rem 0.8rem; border: 1px solid #cfdde8; border-radius: 0.8rem; font-size: 0.85rem; background: white; }
+        .filter-actions { display: flex; gap: 0.6rem; }
+        .btn-primary, .btn-secondary, .btn-add { padding: 0.55rem 1.2rem; border-radius: 2rem; font-weight: 600; font-size: 0.8rem; cursor: pointer; border: none; }
+        .btn-primary { background: #1f6e8c; color: white; }
+        .btn-secondary { background: #eef2fa; color: #4a627a; border: 1px solid #cfdde8; }
+        .btn-add { background: #22c55e; color: white; }
+        .log-card { background: white; border-radius: 1.25rem; border: 1px solid #e2e8f0; overflow: hidden; }
+        .log-header { padding: 1rem 1.5rem; border-bottom: 1px solid #edf2f7; display: flex; justify-content: space-between; align-items: center; background: #fafcff; }
+        .log-header h3 { font-size: 1rem; font-weight: 600; color: #1e2f3e; }
+        .table-wrapper { overflow-x: auto; max-height: 500px; overflow-y: auto; }
+        .building-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 700px; }
+        .building-table th { text-align: left; padding: 1rem; background: #f8fafd; color: #5e7e9c; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; border-bottom: 1px solid #e9eef3; position: sticky; top: 0; }
+        .building-table td { padding: 0.9rem 1rem; border-bottom: 1px solid #f0f4f9; vertical-align: middle; }
+        .building-table tr { cursor: pointer; transition: background 0.2s; }
+        .building-table tr:hover { background: #fafcff; }
+        .status-active { background: #dcfce7; color: #15803d; padding: 0.2rem 0.7rem; border-radius: 20px; font-size: 0.7rem; font-weight: 600; display: inline-block; }
+        .status-inactive { background: #fee2e2; color: #b91c1c; }
+        .action-buttons { display: flex; gap: 0.5rem; }
+        .btn-icon { background: none; border: none; cursor: pointer; font-size: 1rem; padding: 0.3rem 0.6rem; border-radius: 0.5rem; }
+        .btn-edit { color: #f59e0b; }
+        .btn-delete { color: #ef4444; }
+        .btn-view { color: #1f6e8c; }
+        .empty-state { text-align: center; padding: 3rem; color: #8199af; }
+        .pagination { display: flex; justify-content: center; gap: 0.5rem; padding: 1.2rem; border-top: 1px solid #edf2f7; }
+        .page-btn { padding: 0.4rem 0.8rem; border: 1px solid #cfdde8; background: white; border-radius: 0.5rem; cursor: pointer; font-size: 0.8rem; }
+        .page-btn.active { background: #1f6e8c; color: white; }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            visibility: hidden;
+            opacity: 0;
+            transition: all 0.25s ease;
+        }
+        .modal-overlay.active { visibility: visible; opacity: 1; }
+        .modal-container { background: white; border-radius: 1.5rem; width: 90%; max-width: 900px; max-height: 85vh; overflow-y: auto; box-shadow: 0 25px 40px rgba(0,0,0,0.3); transform: scale(0.95); transition: transform 0.2s; }
+        .modal-overlay.active .modal-container { transform: scale(1); }
+        .modal-header { padding: 1.2rem 1.5rem; background: #1f6e8c; color: white; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+        .modal-header h3 { font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .modal-close { background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer; }
+        .modal-body { padding: 1.5rem; }
+        .modal-footer { padding: 1rem 1.5rem 1.5rem; display: flex; justify-content: flex-end; gap: 0.8rem; border-top: 1px solid #edf2f7; }
+
+        /* Floor Tabs inside Modal */
+        .floor-tabs {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0.5rem 0 1rem 0;
+            flex-wrap: wrap;
+            border-bottom: 1px solid #e2e8f0;
+            margin-bottom: 1rem;
+        }
+        .floor-tab {
+            padding: 0.4rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            background: #eef2fa;
+            color: #4a627a;
+            transition: all 0.2s;
+            border: none;
+        }
+        .floor-tab.active {
+            background: #1f6e8c;
+            color: white;
+        }
+        .floor-tab:hover:not(.active) { background: #e2e8f0; }
+        .floor-map-display {
+            text-align: center;
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        .floor-map-image {
+            max-width: 100%;
+            max-height: 500px;
+            border-radius: 1rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .add-floor-btn {
+            margin-top: 1rem;
+            text-align: center;
+        }
+        .form-group { margin-bottom: 1.2rem; }
+        .form-group label { display: block; font-size: 0.75rem; font-weight: 600; color: #5e7e9c; text-transform: uppercase; margin-bottom: 0.4rem; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 0.65rem 0.8rem; border: 1px solid #cfdde8; border-radius: 0.8rem; font-size: 0.85rem; font-family: inherit; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .image-preview { max-width: 100%; margin-top: 10px; border-radius: 0.8rem; display: none; }
+        .building-info-bar { background: #f8fafc; border-radius: 1rem; padding: 1rem; margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }
+        @media (max-width: 900px) { .main-content { padding: 1rem; margin-left: 0; width: 100%; } .sidebar { position: fixed; z-index: 200; } .filter-row { flex-direction: column; } .form-row { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="app-wrapper">
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header"><h2>🔐 AccessHub</h2><p>Security Control Panel</p></div>
+        <div class="nav-menu">
+            <button class="nav-item" data-page="dashboard"><span>📊</span> Dashboard</button>
+            <!--<button class="nav-item" data-page="history"><span>📜</span> History Log</button>-->
+            <button class="nav-item" data-page="alert"><span>⚠️</span> Alert Management</button>
+            <button class="nav-item" data-page="cctv"><span>📹</span> CCTV Footage</button>
+            <button class="nav-item" data-page="user"><span>👥</span> Manage User</button>
+            <button class="nav-item" data-page="device"><span>🚪</span> Manage Device</button>
+            <button class="nav-item active" data-page="building"><span>🏢</span> Manage Building</button>
+        </div>
+        <div class="sidebar-footer"><button class="toggle-sidebar-btn" id="toggleSidebarBtn"><i class="fas fa-chevron-left"></i> Hide Menu</button></div>
+    </div>
+    <button class="sidebar-toggle-float" id="floatToggleBtn">☰</button>
+    <div class="main-content" id="mainContent">
+        <div class="container">
+            <div class="page-header">
+                <div class="title-section"><h1>🏢 Building Management</h1><p>Manage buildings and floor maps — click on any building to view/upload floor plans</p></div>
+                <div class="building-badge" id="totalBuildingsCount">0 Total Buildings</div>
+            </div>
+            <div class="filter-card">
+                <div class="filter-title">🔍 Filter Buildings</div>
+                <div class="filter-row">
+                    <div class="filter-group"><label>Status</label><select id="filterStatus"><option value="all">All Status</option><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+                    <div class="filter-group"><label>Search</label><input type="text" id="filterSearch" placeholder="Name, code or location..."></div>
+                    <div class="filter-actions"><button class="btn-add" onclick="openAddModal()"><i class="fas fa-plus"></i> Add Building</button><button class="btn-primary" onclick="applyFilters()">Apply</button><button class="btn-secondary" onclick="resetFilters()">Reset</button></div>
+                </div>
+            </div>
+
+            <!-- Building Table -->
+            <div class="log-card">
+                <div class="log-header"><h3>📋 Building Directory <span style="font-size:0.7rem;">(click any row to view floor maps)</span></h3><div>showing <span id="showingStart">0</span>-<span id="showingEnd">0</span> of <span id="totalFiltered">0</span></div></div>
+                <div class="table-wrapper">
+                    <table class="building-table">
+                        <thead><tr><th>Code</th><th>Building Name</th><th>Location</th><th>Floors</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody id="buildingTableBody"><tr><td colspan="6" class="empty-state">Loading buildings...<\/td></tr></tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="paginationControls"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Building Detail & Floor Map Modal (Popup) -->
+<div id="buildingDetailModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header">
+            <h3><span>🏢</span> <span id="modalBuildingName">Building Details</span></h3>
+            <button class="modal-close" onclick="closeBuildingDetailModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="buildingInfo" class="building-info-bar"></div>
+            <div id="floorTabsContainer" class="floor-tabs"></div>
+            <div id="floorMapDisplay" class="floor-map-display">
+                <div style="color: #8199af; padding: 2rem;">Select a floor to view map</div>
+            </div>
+            <div class="add-floor-btn">
+                <button class="btn-primary" id="addFloorMapBtn" onclick="openFloorUploadModal()"><i class="fas fa-upload"></i> Add/Edit Floor Map</button>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" onclick="closeBuildingDetailModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Building Modal -->
+<div id="buildingModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header"><h3><span id="modalIcon">🏢</span> <span id="modalTitle">Add New Building</span></h3><button class="modal-close" onclick="closeModal()">&times;</button></div>
+        <div class="modal-body">
+            <input type="hidden" id="editBuildingId">
+            <div class="form-row">
+                <div class="form-group"><label>Building Code</label><input type="text" id="buildingCode" placeholder="e.g., BLDG-A"></div>
+                <div class="form-group"><label>Building Name</label><input type="text" id="buildingName" placeholder="e.g., Main Admin Building"></div>
+            </div>
+            <div class="form-group"><label>Location / Address</label><input type="text" id="buildingLocation" placeholder="e.g., Jalan UTM, Skudai"></div>
+            <div class="form-row">
+                <div class="form-group"><label>Floors / Sections</label><input type="text" id="buildingFloors" placeholder="Ground, 1st, 2nd (comma separated)"></div>
+                <div class="form-group"><label>Status</label><select id="buildingStatus"><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+            </div>
+            <div class="form-group"><label>Description</label><textarea id="buildingDesc" rows="2" placeholder="Additional information..."></textarea></div>
+        </div>
+        <div class="modal-footer"><button class="btn-secondary" onclick="closeModal()">Cancel</button><button class="btn-primary" onclick="saveBuilding()">Save Building</button></div>
+    </div>
+</div>
+
+<!-- Floor Map Upload Modal -->
+<div id="floorUploadModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header"><h3><span>🗺️</span> <span id="floorUploadTitle">Upload Floor Map</span></h3><button class="modal-close" onclick="closeFloorUploadModal()">&times;</button></div>
+        <div class="modal-body">
+            <input type="hidden" id="currentBuildingIdForFloor">
+            <div class="form-group">
+                <label>Select Floor</label>
+                <select id="floorSelect" class="building-dropdown"></select>
+            </div>
+            <div class="form-group">
+                <label>Floor Map Image URL</label>
+                <input type="text" id="floorMapUrl" placeholder="https://example.com/floor-plan.jpg">
+            </div>
+            <div class="form-group">
+                <label>Or Upload Image File</label>
+                <input type="file" id="floorMapFile" accept="image/*">
+                <img id="imagePreview" class="image-preview">
+            </div>
+        </div>
+        <div class="modal-footer"><button class="btn-secondary" onclick="closeFloorUploadModal()">Cancel</button><button class="btn-primary" onclick="saveFloorMap()">Save Floor Map</button></div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+<script>
+    // Sidebar Toggle
+    const sidebar = document.getElementById('sidebar'), mainContent = document.getElementById('mainContent'), toggleSidebarBtn = document.getElementById('toggleSidebarBtn'), floatToggleBtn = document.getElementById('floatToggleBtn');
+    let sidebarOpen = true;
+    function setSidebarOpen(isOpen) { sidebarOpen = isOpen; if (isOpen) { sidebar.classList.remove('closed'); mainContent.classList.remove('full-width'); floatToggleBtn.classList.remove('show'); } else { sidebar.classList.add('closed'); mainContent.classList.add('full-width'); floatToggleBtn.classList.add('show'); } localStorage.setItem('sidebarOpen', sidebarOpen); }
+    toggleSidebarBtn.addEventListener('click', () => setSidebarOpen(false)); floatToggleBtn.addEventListener('click', () => setSidebarOpen(true));
+    if (localStorage.getItem('sidebarOpen') === 'false') setSidebarOpen(false); else setSidebarOpen(true);
+    document.querySelectorAll('.nav-item').forEach(item => { item.addEventListener('click', () => { const page = item.getAttribute('data-page'); const pages = { dashboard: 'dashboard.html', history: 'history.html', alert: 'alert.html', cctv: 'cctv.html', user: 'user.html', device: 'device.html', building: 'building.html' }; if (pages[page]) window.location.href = pages[page]; }); });
+
+    // Building Data with Floor Maps Storage
+    let buildings = [], filteredBuildings = [], currentPage = 1, itemsPerPage = 8, isEditing = false;
+    let currentSelectedBuildingForMaps = null;
+    let floorMaps = {}; // Structure: floorMaps[buildingId][floorName] = imageUrl
+
+    function generateId() { return 'BLD' + Date.now() + Math.random().toString(36).substr(2, 4).toUpperCase(); }
+
+    function buildBuildings() {
+        return [
+            { id: "BLD001", code: "BLDG-A", name: "Main Administration Building", location: "Jalan UTM, Skudai", floors: ["Ground", "1st", "2nd", "3rd"], status: "active", description: "Main administrative hub with security control room" },
+            { id: "BLD002", code: "BLDG-B", name: "Library & Learning Centre", location: "North Campus", floors: ["Ground", "1st", "2nd"], status: "active", description: "Central library and study area" },
+            { id: "BLD003", code: "BLDG-C", name: "Faculty of Engineering", location: "East Wing", floors: ["Ground", "1st", "2nd", "3rd", "4th"], status: "active", description: "Engineering faculty building" }
+        ];
+    }
+
+    function initFloorMaps() {
+        floorMaps = {
+            "BLD001": {
+                "Ground": "https://placehold.co/800x500/1f6e8c/white?text=Ground+Floor+Map+-+Admin+Building",
+                "1st": "https://placehold.co/800x500/1f6e8c/white?text=1st+Floor+Map+-+Admin+Building",
+                "2nd": "https://placehold.co/800x500/1f6e8c/white?text=2nd+Floor+Map+-+Admin+Building",
+                "3rd": "https://placehold.co/800x500/1f6e8c/white?text=3rd+Floor+Map+-+Admin+Building"
+            },
+            "BLD002": {
+                "Ground": "https://placehold.co/800x500/1f6e8c/white?text=Ground+Floor+Map+-+Library",
+                "1st": "https://placehold.co/800x500/1f6e8c/white?text=1st+Floor+Map+-+Library",
+                "2nd": "https://placehold.co/800x500/1f6e8c/white?text=2nd+Floor+Map+-+Library"
+            },
+            "BLD003": {
+                "Ground": "https://placehold.co/800x500/1f6e8c/white?text=Ground+Floor+Map+-+Engineering",
+                "1st": "https://placehold.co/800x500/1f6e8c/white?text=1st+Floor+Map+-+Engineering",
+                "2nd": "https://placehold.co/800x500/1f6e8c/white?text=2nd+Floor+Map+-+Engineering",
+                "3rd": "https://placehold.co/800x500/1f6e8c/white?text=3rd+Floor+Map+-+Engineering",
+                "4th": "https://placehold.co/800x500/1f6e8c/white?text=4th+Floor+Map+-+Engineering"
+            }
+        };
+    }
+
+    function getStatusClass(status) { return status === 'active' ? 'status-active' : 'status-inactive'; }
+    function escapeHtml(s) { return s ? String(s).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m])) : ''; }
+
+    function updateTotalCount() { document.getElementById('totalBuildingsCount').innerText = `${buildings.length} Total Buildings`; }
+
+    function renderBuildingTable() {
+        const tbody = document.getElementById('buildingTableBody');
+        const start = (currentPage - 1) * itemsPerPage;
+        const pageItems = filteredBuildings.slice(start, start + itemsPerPage);
+        if (pageItems.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No buildings found<\/td></tr>'; document.getElementById('showingStart').innerText = '0'; document.getElementById('showingEnd').innerText = '0'; document.getElementById('totalFiltered').innerText = filteredBuildings.length; return; }
+        tbody.innerHTML = pageItems.map(b => `
+            <tr onclick="openBuildingDetailModal('${b.id}')">
+                <td style="font-family:monospace;">${escapeHtml(b.code)}</td>
+                <td><strong>${escapeHtml(b.name)}</strong></td>
+                <td>${escapeHtml(b.location)}</td>
+                <td>${b.floors ? b.floors.length : 0}</td>
+                <td><span class="${getStatusClass(b.status)}">${b.status.toUpperCase()}</span></td>
+                <td class="action-buttons" onclick="event.stopPropagation()">
+                    <button class="btn-icon btn-edit" onclick="editBuilding('${b.id}')" title="Edit"><i class="fas fa-edit"></i></button>
+                    <button class="btn-icon btn-delete" onclick="deleteBuilding('${b.id}')" title="Delete"><i class="fas fa-trash-alt"></i></button>
+                </td>
+            </tr>
+        `).join('');
+        document.getElementById('showingStart').innerText = start + 1;
+        document.getElementById('showingEnd').innerText = Math.min(start + itemsPerPage, filteredBuildings.length);
+        document.getElementById('totalFiltered').innerText = filteredBuildings.length;
+        renderPagination(); updateTotalCount();
+    }
+
+    function renderPagination() { const total = Math.ceil(filteredBuildings.length / itemsPerPage); const container = document.getElementById('paginationControls'); if (total <= 1) { container.innerHTML = ''; return; } let btns = ''; for (let i = 1; i <= total; i++) btns += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`; container.innerHTML = btns; }
+    function goToPage(p) { currentPage = p; renderBuildingTable(); }
+    function applyFilters() { const status = document.getElementById('filterStatus').value, search = document.getElementById('filterSearch').value.trim().toLowerCase(); filteredBuildings = buildings.filter(b => (status === 'all' || b.status === status) && (!search || b.name.toLowerCase().includes(search) || b.code.toLowerCase().includes(search) || b.location.toLowerCase().includes(search))); currentPage = 1; renderBuildingTable(); }
+    function resetFilters() { document.getElementById('filterStatus').value = 'all'; document.getElementById('filterSearch').value = ''; filteredBuildings = [...buildings]; currentPage = 1; renderBuildingTable(); }
+
+    // Open Building Detail Modal with Floor Maps
+    function openBuildingDetailModal(buildingId) {
+        const building = buildings.find(b => b.id === buildingId);
+        if (!building) return;
+        currentSelectedBuildingForMaps = building;
+        document.getElementById('modalBuildingName').innerHTML = `🏢 ${building.name}`;
+        document.getElementById('buildingInfo').innerHTML = `
+            <div><strong>Code:</strong> ${building.code}</div>
+            <div><strong>Location:</strong> ${building.location}</div>
+            <div><strong>Status:</strong> <span class="${getStatusClass(building.status)}">${building.status.toUpperCase()}</span></div>
+            <div><strong>Description:</strong> ${building.description || 'No description'}</div>
+        `;
+        
+        // Render floor tabs
+        const floors = building.floors || [];
+        const tabsContainer = document.getElementById('floorTabsContainer');
+        if (floors.length === 0) {
+            tabsContainer.innerHTML = '<div style="padding: 1rem 0; color: #8199af;">No floors defined. Edit building to add floors.</div>';
+            document.getElementById('floorMapDisplay').innerHTML = '<div style="color: #8199af; padding: 2rem;">No floors available</div>';
+        } else {
+            tabsContainer.innerHTML = floors.map((floor, idx) => `<button class="floor-tab ${idx === 0 ? 'active' : ''}" onclick="displayFloorMap('${building.id}', '${floor}')">${floor}</button>`).join('');
+            if (floors.length > 0) displayFloorMap(building.id, floors[0]);
+        }
+        document.getElementById('buildingDetailModal').classList.add('active');
+    }
+
+    function displayFloorMap(buildingId, floorName) {
+        const mapUrl = floorMaps[buildingId]?.[floorName] || null;
+        const displayDiv = document.getElementById('floorMapDisplay');
+        if (mapUrl) {
+            displayDiv.innerHTML = `
+                <img src="${mapUrl}" alt="${floorName} Floor Map" class="floor-map-image" style="max-width:100%; border-radius:1rem;">
+                <div style="margin-top: 0.8rem; font-size: 0.8rem; color: #64748b;">${floorName} Floor - ${currentSelectedBuildingForMaps?.name || 'Building'}</div>
+            `;
+        } else {
+            displayDiv.innerHTML = `
+                <div style="color: #8199af; text-align: center; padding: 2rem;">
+                    <i class="fas fa-map" style="font-size: 2rem; opacity: 0.5; margin-bottom: 0.5rem; display: block;"></i>
+                    <p>No floor map uploaded for ${floorName}</p>
+                    <button class="btn-primary" style="margin-top: 1rem;" onclick="openFloorUploadModalWithFloor('${buildingId}', '${floorName}')">Upload Map</button>
+                </div>
+            `;
+        }
+        // Update active tab styling
+        document.querySelectorAll('.floor-tab').forEach(tab => {
+            tab.classList.remove('active');
+            if (tab.textContent === floorName) tab.classList.add('active');
+        });
+    }
+
+    function openFloorUploadModal() {
+        if (!currentSelectedBuildingForMaps) return;
+        const floors = currentSelectedBuildingForMaps.floors || [];
+        const floorSelect = document.getElementById('floorSelect');
+        floorSelect.innerHTML = floors.map(f => `<option value="${f}">${f}</option>`).join('');
+        document.getElementById('currentBuildingIdForFloor').value = currentSelectedBuildingForMaps.id;
+        document.getElementById('floorUploadTitle').innerHTML = `Upload Floor Map - ${currentSelectedBuildingForMaps.name}`;
+        document.getElementById('floorMapUrl').value = '';
+        document.getElementById('floorMapFile').value = '';
+        document.getElementById('imagePreview').style.display = 'none';
+        document.getElementById('floorUploadModal').classList.add('active');
+    }
+
+    function openFloorUploadModalWithFloor(buildingId, floorName) {
+        const building = buildings.find(b => b.id === buildingId);
+        if (!building) return;
+        currentSelectedBuildingForMaps = building;
+        const floors = building.floors || [];
+        const floorSelect = document.getElementById('floorSelect');
+        floorSelect.innerHTML = floors.map(f => `<option value="${f}" ${f === floorName ? 'selected' : ''}>${f}</option>`).join('');
+        document.getElementById('currentBuildingIdForFloor').value = buildingId;
+        document.getElementById('floorUploadTitle').innerHTML = `Upload Floor Map - ${building.name} (${floorName})`;
+        const existingUrl = floorMaps[buildingId]?.[floorName] || '';
+        document.getElementById('floorMapUrl').value = existingUrl;
+        document.getElementById('floorMapFile').value = '';
+        if (existingUrl) {
+            document.getElementById('imagePreview').src = existingUrl;
+            document.getElementById('imagePreview').style.display = 'block';
+        } else {
+            document.getElementById('imagePreview').style.display = 'none';
+        }
+        document.getElementById('floorUploadModal').classList.add('active');
+    }
+
+    function saveFloorMap() {
+        const buildingId = document.getElementById('currentBuildingIdForFloor').value;
+        const floorName = document.getElementById('floorSelect').value;
+        let mapUrl = document.getElementById('floorMapUrl').value.trim();
+        const fileInput = document.getElementById('floorMapFile');
+        
+        if (fileInput.files && fileInput.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                mapUrl = e.target.result;
+                if (!floorMaps[buildingId]) floorMaps[buildingId] = {};
+                floorMaps[buildingId][floorName] = mapUrl;
+                closeFloorUploadModal();
+                if (currentSelectedBuildingForMaps && currentSelectedBuildingForMaps.id === buildingId) {
+                    displayFloorMap(buildingId, floorName);
+                }
+            };
+            reader.readAsDataURL(fileInput.files[0]);
+            return;
+        }
+        
+        if (!mapUrl) {
+            alert('Please provide an image URL or upload an image file');
+            return;
+        }
+        
+        if (!floorMaps[buildingId]) floorMaps[buildingId] = {};
+        floorMaps[buildingId][floorName] = mapUrl;
+        closeFloorUploadModal();
+        if (currentSelectedBuildingForMaps && currentSelectedBuildingForMaps.id === buildingId) {
+            displayFloorMap(buildingId, floorName);
+        }
+    }
+
+    function closeBuildingDetailModal() { document.getElementById('buildingDetailModal').classList.remove('active'); currentSelectedBuildingForMaps = null; }
+    function closeFloorUploadModal() { document.getElementById('floorUploadModal').classList.remove('active'); }
+
+    // File input preview
+    document.getElementById('floorMapFile')?.addEventListener('change', function(e) {
+        const preview = document.getElementById('imagePreview');
+        if (e.target.files && e.target.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                preview.src = ev.target.result;
+                preview.style.display = 'block';
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        } else {
+            preview.style.display = 'none';
+        }
+    });
+
+    function openAddModal() {
+        isEditing = false;
+        document.getElementById('modalIcon').innerHTML = '🏢';
+        document.getElementById('modalTitle').innerText = 'Add New Building';
+        document.getElementById('editBuildingId').value = '';
+        document.getElementById('buildingCode').value = '';
+        document.getElementById('buildingName').value = '';
+        document.getElementById('buildingLocation').value = '';
+        document.getElementById('buildingFloors').value = '';
+        document.getElementById('buildingStatus').value = 'active';
+        document.getElementById('buildingDesc').value = '';
+        document.getElementById('buildingModal').classList.add('active');
+    }
+
+    function editBuilding(buildingId) {
+        const b = buildings.find(b => b.id === buildingId);
+        if (!b) return;
+        isEditing = true;
+        document.getElementById('modalIcon').innerHTML = '✏️';
+        document.getElementById('modalTitle').innerText = 'Edit Building';
+        document.getElementById('editBuildingId').value = b.id;
+        document.getElementById('buildingCode').value = b.code;
+        document.getElementById('buildingName').value = b.name;
+        document.getElementById('buildingLocation').value = b.location;
+        document.getElementById('buildingFloors').value = b.floors ? b.floors.join(', ') : '';
+        document.getElementById('buildingStatus').value = b.status;
+        document.getElementById('buildingDesc').value = b.description || '';
+        document.getElementById('buildingModal').classList.add('active');
+    }
+
+    function saveBuilding() {
+        const code = document.getElementById('buildingCode').value.trim();
+        const name = document.getElementById('buildingName').value.trim();
+        const location = document.getElementById('buildingLocation').value.trim();
+        const floorsStr = document.getElementById('buildingFloors').value.trim();
+        const status = document.getElementById('buildingStatus').value;
+        const desc = document.getElementById('buildingDesc').value.trim();
+        if (!code || !name || !location) { alert('Please fill in Code, Name, and Location'); return; }
+        const floors = floorsStr ? floorsStr.split(',').map(f => f.trim()).filter(f => f) : [];
+        const editId = document.getElementById('editBuildingId').value;
+        if (editId) {
+            const idx = buildings.findIndex(b => b.id === editId);
+            if (idx !== -1) { buildings[idx] = { ...buildings[idx], code, name, location, floors, status, description: desc }; }
+        } else {
+            const newId = generateId();
+            buildings.unshift({ id: newId, code, name, location, floors, status, description: desc });
+            if (!floorMaps[newId]) floorMaps[newId] = {};
+        }
+        closeModal(); applyFilters();
+    }
+
+    function deleteBuilding(buildingId) {
+        if (confirm('Delete this building? This action cannot be undone.')) { 
+            buildings = buildings.filter(b => b.id !== buildingId);
+            delete floorMaps[buildingId];
+            applyFilters(); 
+        }
+    }
+
+    function closeModal() { document.getElementById('buildingModal').classList.remove('active'); isEditing = false; }
+
+    function init() { 
+        buildings = buildBuildings(); 
+        initFloorMaps();
+        filteredBuildings = [...buildings]; 
+        renderBuildingTable(); 
+        document.getElementById('filterSearch').addEventListener('keypress', e => { if (e.key === 'Enter') applyFilters(); }); 
+    }
+
+    window.applyFilters = applyFilters; window.resetFilters = resetFilters; window.goToPage = goToPage; 
+    window.openAddModal = openAddModal; window.editBuilding = editBuilding; window.deleteBuilding = deleteBuilding; 
+    window.saveBuilding = saveBuilding; window.closeModal = closeModal; 
+    window.openBuildingDetailModal = openBuildingDetailModal; window.closeBuildingDetailModal = closeBuildingDetailModal;
+    window.displayFloorMap = displayFloorMap; window.openFloorUploadModal = openFloorUploadModal;
+    window.openFloorUploadModalWithFloor = openFloorUploadModalWithFloor; window.saveFloorMap = saveFloorMap;
+    window.closeFloorUploadModal = closeFloorUploadModal;
+    init();
+</script>
+</body>
+</html>

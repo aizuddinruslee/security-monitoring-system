@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>UTM Skudai - Live Video Hover & Alert Playback</title>
+    <!-- Leaflet CSS + JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #eef2f7;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .app-wrapper {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+            position: relative;
+        }
+
+        /* ========== SIDEBAR STYLES ========== */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 280px;
+            background: linear-gradient(180deg, #0f2c3b 0%, #0a1f2a 100%);
+            color: #e0edf5;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 100;
+            box-shadow: 2px 0 12px rgba(0, 0, 0, 0.08);
+            overflow-y: auto;
+        }
+
+        .sidebar.closed {
+            transform: translateX(-100%);
+        }
+
+        .sidebar-header {
+            padding: 1.8rem 1.5rem 1.5rem 1.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 1.5rem;
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: white;
+        }
+
+        .sidebar-header p {
+            font-size: 0.7rem;
+            opacity: 0.7;
+            margin-top: 0.3rem;
+        }
+
+        .nav-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            padding: 0 1rem;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            padding: 0.75rem 1rem;
+            border-radius: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #cbdce6;
+            font-weight: 500;
+            font-size: 0.9rem;
+            text-decoration: none;
+            background: none;
+            border: none;
+            width: 100%;
+            text-align: left;
+        }
+
+        .nav-item:hover {
+            background: rgba(255,255,255,0.08);
+            color: white;
+        }
+
+        .nav-item.active {
+            background: #1f6e8c;
+            color: white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        .nav-item span {
+            font-size: 1.2rem;
+            width: 24px;
+            text-align: center;
+        }
+
+        .sidebar-footer {
+            padding: 20px;
+            margin-top: auto;
+        }
+
+        .toggle-sidebar-btn {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            padding: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .toggle-sidebar-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .sidebar-toggle-float {
+            position: fixed;
+            left: 20px;
+            bottom: 25px;
+            background: #1f6e8c;
+            border: none;
+            color: white;
+            font-size: 1.3rem;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: all 0.2s;
+            z-index: 101;
+            border: 2px solid white;
+        }
+
+        .sidebar-toggle-float.show {
+            display: flex;
+        }
+
+        .main-content {
+            flex: 1;
+            position: relative;
+            transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-left: 280px;
+            width: calc(100% - 280px);
+            height: 100vh;
+            background: #eef2f7;
+        }
+
+        .main-content.full-width {
+            margin-left: 0;
+            width: 100%;
+        }
+
+        .map-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+        }
+
+        #liveMap {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Video Hover Tooltip */
+        .video-hover-tooltip {
+            position: absolute;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 20px;
+            box-shadow: 0 20px 35px rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            width: 360px;
+            overflow: hidden;
+            pointer-events: auto;
+            animation: blinkBorder 1.2s ease-in-out infinite;
+        }
+        
+        @keyframes blinkBorder {
+            0% { border-color: rgba(255, 255, 255, 0.25); box-shadow: 0 20px 35px rgba(0, 0, 0, 0.4); }
+            50% { border-color: rgba(185, 28, 28, 0.9); box-shadow: 0 0 20px rgba(185, 28, 28, 0.6); }
+            100% { border-color: rgba(255, 255, 255, 0.25); box-shadow: 0 20px 35px rgba(0, 0, 0, 0.4); }
+        }
+
+        .video-hover-header {
+            background: #b91c1c;
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: white;
+            font-weight: 600;
+            font-size: 0.85rem;
+            animation: pulseBg 1.2s ease-in-out infinite;
+        }
+
+        @keyframes pulseBg {
+            0% { background: #b91c1c; }
+            50% { background: #ef4444; }
+            100% { background: #b91c1c; }
+        }
+        
+        .video-hover-feed {
+            width: 100%;
+            background: #000;
+            position: relative;
+            min-height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .video-fallback {
+            color: #ccc;
+            font-size: 0.8rem;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .video-timestamp {
+            padding: 6px 12px;
+            font-size: 0.65rem;
+            background: rgba(0, 0, 0, 0.7);
+            color: #ddd;
+            text-align: right;
+            animation: blinkText 1.2s ease-in-out infinite;
+        }
+
+        @keyframes blinkText {
+            0% { color: #ddd; }
+            50% { color: #ff8888; }
+            100% { color: #ddd; }
+        }
+
+        .hover-fullscreen-btn {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.6);
+            border: none;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            font-size: 0.7rem;
+            pointer-events: auto;
+            transition: all 0.2s;
+        }
+
+        .hover-fullscreen-btn:hover {
+            background: rgba(0,0,0,0.8);
+            transform: scale(1.05);
+        }
+
+        /* Alert List Box - Scrollable */
+        .alert-list-box {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 20px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+            width: 320px;
+            max-height: 350px;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .alert-header {
+            padding: 15px 18px;
+            background: #1f6e8c;
+            color: white;
+            border-radius: 20px 20px 0 0;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            position: sticky;
+            top: 0;
+        }
+
+        .alert-list {
+            padding: 10px;
+        }
+
+        .alert-item {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-left: 4px solid #ef4444;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .alert-item:hover {
+            background: #f1f5f9;
+            transform: translateX(-3px);
+        }
+
+        .alert-title {
+            font-weight: 600;
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .alert-time {
+            font-size: 0.65rem;
+            color: #8199af;
+        }
+
+        .alert-msg {
+            font-size: 0.75rem;
+            color: #475569;
+            margin-top: 5px;
+        }
+
+        /* Bottom Center - 4 Playback Boxes */
+        .playback-grid {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            width: 90%;
+            max-width: 1000px;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .playback-card {
+            background: #0a0a0a;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #334155;
+            position: relative;
+        }
+
+        .playback-video {
+            position: relative;
+            background: #000;
+            min-height: 180px;
+        }
+
+        .playback-video canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .fullscreen-btn {
+            position: absolute;
+            bottom: 8px;
+            right: 8px;
+            background: rgba(0,0,0,0.6);
+            border: none;
+            color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 15;
+            font-size: 0.7rem;
+        }
+
+        .fullscreen-btn:hover {
+            background: rgba(0,0,0,0.8);
+        }
+
+        .playback-controls {
+            padding: 8px;
+            background: #1e293b;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .playback-slider-container {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .playback-slider {
+            flex: 1;
+            height: 3px;
+            -webkit-appearance: none;
+            background: #475569;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .playback-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #1f6e8c;
+            cursor: pointer;
+        }
+
+        .playback-time {
+            font-size: 0.6rem;
+            color: #94a3b8;
+            font-family: monospace;
+        }
+
+        .playback-buttons {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+        }
+
+        .playback-btn {
+            background: #334155;
+            border: none;
+            color: white;
+            padding: 3px 8px;
+            border-radius: 15px;
+            font-size: 0.6rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .playback-btn:hover {
+            background: #1f6e8c;
+        }
+
+        .cam-name {
+            font-size: 0.65rem;
+            color: #cbd5e1;
+            text-align: center;
+            padding: 4px;
+            background: #0f172a;
+        }
+
+        /* Fullscreen Popup Modal with Controls */
+        .fullscreen-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            visibility: hidden;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .fullscreen-modal.active {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .fullscreen-modal-content {
+            width: 90%;
+            max-width: 1200px;
+            background: #000;
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .fullscreen-video {
+            width: 100%;
+            background: #000;
+            position: relative;
+        }
+
+        .fullscreen-video canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .fullscreen-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.6);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+            z-index: 10;
+        }
+
+        .fullscreen-title {
+            position: absolute;
+            bottom: 80px;
+            left: 20px;
+            background: rgba(0,0,0,0.6);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            z-index: 10;
+        }
+
+        .fullscreen-controls {
+            padding: 12px 20px;
+            background: #1e293b;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .fullscreen-slider-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .fullscreen-slider {
+            flex: 1;
+            height: 4px;
+            -webkit-appearance: none;
+            background: #475569;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .fullscreen-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #1f6e8c;
+            cursor: pointer;
+        }
+
+        .fullscreen-time {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            font-family: monospace;
+        }
+
+        .fullscreen-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        .fullscreen-control-btn {
+            background: #334155;
+            border: none;
+            color: white;
+            padding: 6px 16px;
+            border-radius: 25px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .fullscreen-control-btn:hover {
+            background: #1f6e8c;
+        }
+
+        /* Legend Box */
+        .map-box-top-left {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 20px;
+            padding: 18px;
+            width: 260px;
+        }
+
+        .box-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eef2f6;
+        }
+
+        .legend-vertical {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.8rem;
+        }
+
+        .legend-icon {
+            width: 34px;
+            height: 34px;
+            background: #f8fafc;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .blinking-red-icon {
+            animation: blinkRedAlert 0.9s ease-in-out infinite;
+        }
+
+        @keyframes blinkRedAlert {
+            0% { filter: drop-shadow(0 0 2px #ff4d4d); opacity: 1; }
+            50% { filter: drop-shadow(0 0 14px #ff0000); opacity: 0.7; }
+            100% { filter: drop-shadow(0 0 2px #ff4d4d); opacity: 1; }
+        }
+
+        .custom-marker { background: transparent; }
+
+        @media (max-width: 900px) {
+            .playback-grid { grid-template-columns: repeat(2, 1fr); width: 95%; }
+            .alert-list-box { width: 280px; max-height: 300px; }
+            .map-box-top-left { width: 200px; padding: 12px; }
+            .main-content { margin-left: 0; width: 100%; }
+            .sidebar { position: fixed; z-index: 200; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-wrapper">
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2>🔐 AccessHub</h2>
+            <p>Security Control Panel · Live Video Hover</p>
+        </div>
+        <div class="nav-menu">
+            <a href="dashboard.html" class="nav-item active"><span>📊</span> Dashboard</a>
+            <!--<a href="access.html" class="nav-item"><span>📜</span> Access Log</a>-->
+            <a href="alert.html" class="nav-item"><span>⚠️</span> Alert Management</a>
+            <a href="cctv.html" class="nav-item"><span>📹</span> CCTV Footage</a>
+            <a href="user.html" class="nav-item"><span>👥</span> Manage User</a>
+            <a href="device.html" class="nav-item"><span>🚪</span> Manage Door</a>
+            <a href="building.html" class="nav-item"><span>🏢</span> Manage Building</a>
+        </div>
+        <div class="sidebar-footer">
+            <button class="toggle-sidebar-btn" id="toggleSidebarBtn"><i class="fas fa-chevron-left"></i> Hide Menu</button>
+        </div>
+    </div>
+
+    <button class="sidebar-toggle-float" id="floatToggleBtn">☰</button>
+
+    <div class="main-content" id="mainContent">
+        <div class="map-container"><div id="liveMap"></div></div>
+
+        <div class="alert-list-box">
+            <div class="alert-header"><i class="fas fa-bell"></i> Active Alerts <span style="margin-left: auto;" id="alertCountBadge">0</span></div>
+            <div class="alert-list" id="alertListContainer"><div style="text-align: center; padding: 20px;">Loading...</div></div>
+        </div>
+
+        <div class="playback-grid" id="playbackGrid"></div>
+
+        <div class="map-box-top-left">
+            <div class="box-header"><i class="fas fa-shield-alt"></i> DEVICE LEGEND</div>
+            <div class="legend-vertical">
+                <div class="legend-item"><div class="legend-icon" style="color:#2c3e66;"><i class="fas fa-video"></i></div><span>CCTV Camera</span></div>
+                <div class="legend-item"><div class="legend-icon" style="color:#2c5f2d;"><i class="fas fa-drone"></i></div><span>Drone</span></div>
+                <div class="legend-item"><div class="legend-icon" style="color:#b85c00;"><i class="fas fa-door-open"></i></div><span>Access Door</span></div>
+                <div class="legend-item"><div class="legend-icon" style="color:#5f6c80;"><i class="fas fa-window-maximize"></i></div><span>Window Sensor</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Fullscreen Popup Modal with Controls -->
+<div id="fullscreenModal" class="fullscreen-modal">
+    <div class="fullscreen-modal-content">
+        <button class="fullscreen-close" id="closeFullscreenBtn"><i class="fas fa-times"></i></button>
+        <div id="fullscreenVideo" class="fullscreen-video"></div>
+        <div id="fullscreenTitle" class="fullscreen-title"></div>
+        <div class="fullscreen-controls">
+            <div class="fullscreen-slider-container">
+                <span class="fullscreen-time" id="fsCurrentTime">00:00</span>
+                <input type="range" id="fsSlider" class="fullscreen-slider" min="0" max="100" value="0">
+                <span class="fullscreen-time" id="fsTotalTime">02:00</span>
+            </div>
+            <div class="fullscreen-buttons">
+                <button class="fullscreen-control-btn" id="fsBackBtn"><i class="fas fa-backward"></i> -10s</button>
+                <button class="fullscreen-control-btn" id="fsPlayPauseBtn"><i class="fas fa-pause"></i> Pause</button>
+                <button class="fullscreen-control-btn" id="fsForwardBtn">+10s <i class="fas fa-forward"></i></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+<script>
+    // ========== SIDEBAR TOGGLE ==========
+    const sidebar = document.getElementById('sidebar');
+    const mainContentDiv = document.getElementById('mainContent');
+    const toggleSidebarBtn = document.getElementById('toggleSidebarBtn');
+    const floatToggleBtn = document.getElementById('floatToggleBtn');
+    let sidebarOpen = true;
+    function setSidebarOpen(isOpen) {
+        sidebarOpen = isOpen;
+        if(isOpen) { sidebar.classList.remove('closed'); mainContentDiv.classList.remove('full-width'); floatToggleBtn.classList.remove('show'); } 
+        else { sidebar.classList.add('closed'); mainContentDiv.classList.add('full-width'); floatToggleBtn.classList.add('show'); }
+        localStorage.setItem('sidebarOpen', sidebarOpen);
+        setTimeout(() => map.invalidateSize(), 200);
+    }
+    toggleSidebarBtn.addEventListener('click', () => setSidebarOpen(false));
+    floatToggleBtn.addEventListener('click', () => setSidebarOpen(true));
+    if (localStorage.getItem('sidebarOpen') === 'false') setSidebarOpen(false); else setSidebarOpen(true);
+
+    document.querySelectorAll('.nav-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+            const href = item.getAttribute('href');
+            if (href) window.location.href = href;
+        });
+    });
+
+    // ========== DEVICE & MAP DATA ==========
+    const devices = [
+        { id: "CCTV-001", name: "Masjid UTM Camera", type: "cctv", lat: 1.5578, lng: 103.6422, status: "alert", details: "Motion detected", lastUpdate: "2 min ago", locationName: "Masjid Sultan Ismail", hasLive: true },
+        { id: "DR-204", name: "South Access Door", type: "door", lat: 1.5565, lng: 103.6415, status: "alert", details: "Forced entry attempt", lastUpdate: "5 min ago", locationName: "South Wing Entrance", hasLive: false },
+        { id: "LIB-CAM", name: "Library CCTV-009", type: "cctv", lat: 1.5590, lng: 103.6430, status: "alert", details: "Suspicious motion", lastUpdate: "12 min ago", locationName: "Library Building", hasLive: true },
+        { id: "WN-309", name: "Lab 5 Window Sensor", type: "window", lat: 1.5560, lng: 103.6445, status: "alert", details: "Window vibration", lastUpdate: "22 min ago", locationName: "Research Lab 5", hasLive: false },
+        { id: "CCTV-003", name: "Admin Block Cam", type: "cctv", lat: 1.5585, lng: 103.6405, status: "normal", details: "All clear", lastUpdate: "10 min ago", locationName: "Admin Building", hasLive: true },
+        { id: "DRONE-01", name: "Perimeter Drone", type: "drone", lat: 1.5552, lng: 103.6400, status: "normal", details: "Patrolling", lastUpdate: "4 min ago", locationName: "North Field", hasLive: true },
+        { id: "CCTV-007", name: "Parking Lot Cam", type: "cctv", lat: 1.5545, lng: 103.6438, status: "normal", details: "Operational", lastUpdate: "8 min ago", locationName: "Parking Zone A", hasLive: true },
+        { id: "DRONE-02", name: "Drone Patrol B", type: "drone", lat: 1.5610, lng: 103.6415, status: "normal", details: "Idle", lastUpdate: "12 min ago", locationName: "Stadium Area", hasLive: true },
+        { id: "CCTV-012", name: "Student Hub Cam", type: "cctv", lat: 1.5577, lng: 103.6460, status: "normal", details: "Clear", lastUpdate: "6 min ago", locationName: "Student Centre", hasLive: true }
+    ];
+
+    let alertsList = [
+        { id: "ALT001", device: "Masjid UTM Camera", message: "Motion detected - Unauthorized access", time: "2 min ago", status: "active", videoId: "CCTV-001" },
+        { id: "ALT002", device: "South Access Door", message: "Forced entry attempt - door ajar", time: "5 min ago", status: "active", videoId: "DR-204" },
+        { id: "ALT003", device: "Library CCTV-009", message: "Suspicious motion after hours", time: "12 min ago", status: "active", videoId: "LIB-CAM" },
+        { id: "ALT004", device: "Lab 5 Window Sensor", message: "Window vibration triggered", time: "22 min ago", status: "active", videoId: "WN-309" }
+    ];
+
+    let playbackSlots = [
+        { id: "slot1", name: "Click Alert to Play", location: "", currentVideoId: null, progress: 0, isPlaying: true, duration: 120 },
+        { id: "slot2", name: "Click Alert to Play", location: "", currentVideoId: null, progress: 0, isPlaying: true, duration: 120 },
+        { id: "slot3", name: "Click Alert to Play", location: "", currentVideoId: null, progress: 0, isPlaying: true, duration: 120 },
+        { id: "slot4", name: "Click Alert to Play", location: "", currentVideoId: null, progress: 0, isPlaying: true, duration: 120 }
+    ];
+
+    let playbackIntervals = {};
+    let videoCleanups = {};
+    let currentSlotIndex = 0;
+    let currentFullscreenCleanup = null;
+    let currentFullscreenProgress = 0;
+    let currentFullscreenDuration = 120;
+    let currentFullscreenIsPlaying = true;
+    let currentFullscreenInterval = null;
+
+    function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        return `${mins}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function createLiveVideoElement(deviceName) {
+        const container = document.createElement('div');
+        container.style.position = 'relative';
+        container.style.width = '100%';
+        container.style.background = '#0a0a0a';
+        container.style.borderRadius = '12px';
+        container.style.overflow = 'hidden';
+        
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 360;
+        canvas.style.width = '100%';
+        canvas.style.height = 'auto';
+        const ctx = canvas.getContext('2d');
+        let animationFrameId, hue = 0;
+        
+        function drawAnimatedFeed() {
+            if (!canvas.isConnected) return;
+            ctx.fillStyle = '#111';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            hue = (hue + 2) % 360;
+            const primary = `hsl(${hue}, 70%, 55%)`;
+            ctx.strokeStyle = primary;
+            ctx.lineWidth = 2;
+            for (let i = 0; i < canvas.width; i += 50) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i % canvas.height); ctx.lineTo(canvas.width, i % canvas.height); ctx.stroke();
+            }
+            ctx.font = "bold 20px 'Courier New'";
+            ctx.fillStyle = "#0f0";
+            ctx.fillText(`LIVE: ${deviceName}`, 20, 50);
+            ctx.font = "14px monospace";
+            ctx.fillStyle = "#ffaa44";
+            const now = new Date();
+            ctx.fillText(now.toLocaleTimeString() + " UTC+8", 20, 90);
+            ctx.fillStyle = "#88aaff";
+            ctx.fillText("● REC ●", canvas.width - 80, 40);
+            for (let i = 0; i < 5; i++) {
+                ctx.fillStyle = `rgba(255,80,80,0.3)`;
+                ctx.fillRect( (Date.now() * 0.01 + i*70) % canvas.width, canvas.height-40, 30, 8);
+            }
+            animationFrameId = requestAnimationFrame(drawAnimatedFeed);
+        }
+        drawAnimatedFeed();
+        const cleanup = () => { if (animationFrameId) cancelAnimationFrame(animationFrameId); };
+        container.appendChild(canvas);
+        return { element: container, cleanup };
+    }
+
+    function createFullscreenPlaybackVideo(title, progress, duration) {
+        const container = document.createElement('div');
+        container.style.position = 'relative';
+        const canvas = document.createElement('canvas');
+        canvas.width = 800;
+        canvas.height = 450;
+        canvas.style.width = '100%';
+        canvas.style.height = 'auto';
+        const ctx = canvas.getContext('2d');
+        let frame = 0, animId;
+        
+        const draw = () => {
+            if (!canvas.isConnected) return;
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            frame++;
+            const hue = (frame * 2) % 360;
+            ctx.strokeStyle = `hsl(${hue}, 70%, 55%)`;
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < canvas.width; i += 80) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+            }
+            for (let i = 0; i < canvas.height; i += 60) {
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke();
+            }
+            ctx.fillStyle = `rgba(100, 200, 255, 0.3)`;
+            for (let i = 0; i < 6; i++) {
+                ctx.fillRect(60 + i * 90 + Math.sin(frame * 0.03) * 8, canvas.height - 70, 12, 12);
+            }
+            ctx.fillStyle = `rgba(255, 100, 100, ${0.4 + Math.sin(frame * 0.1) * 0.2})`;
+            ctx.beginPath();
+            ctx.arc(canvas.width/1.8 + Math.sin(frame * 0.02) * 15, canvas.height/2 + 25, 30, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = "bold 18px monospace";
+            ctx.fillStyle = "#0f0";
+            ctx.fillText(`PLAYBACK: ${title.substring(0, 25)}`, 15, 40);
+            ctx.font = "12px monospace";
+            ctx.fillStyle = "#ffaa44";
+            ctx.fillText(formatTime(progress), 15, 70);
+            ctx.fillStyle = "#ff4444";
+            ctx.fillText("●", canvas.width - 60, 50);
+            ctx.fillStyle = "#1f6e8c";
+            ctx.fillRect(0, canvas.height - 5, canvas.width * (progress / duration), 5);
+            animId = requestAnimationFrame(draw);
+        };
+        draw();
+        const cleanup = () => { if (animId) cancelAnimationFrame(animId); };
+        container.appendChild(canvas);
+        return { element: container, cleanup };
+    }
+
+    function showFullscreenVideo(title, createVideoFunction, isLive = false, duration = 120) {
+        const modal = document.getElementById('fullscreenModal');
+        const videoContainer = document.getElementById('fullscreenVideo');
+        const titleEl = document.getElementById('fullscreenTitle');
+        
+        if (currentFullscreenCleanup) {
+            currentFullscreenCleanup();
+            currentFullscreenCleanup = null;
+        }
+        if (currentFullscreenInterval) {
+            clearInterval(currentFullscreenInterval);
+            currentFullscreenInterval = null;
+        }
+        
+        videoContainer.innerHTML = '';
+        titleEl.innerHTML = title;
+        
+        currentFullscreenDuration = duration;
+        currentFullscreenProgress = 0;
+        currentFullscreenIsPlaying = !isLive;
+        
+        const { element, cleanup } = createVideoFunction();
+        videoContainer.appendChild(element);
+        currentFullscreenCleanup = cleanup;
+        
+        const slider = document.getElementById('fsSlider');
+        const currentTimeSpan = document.getElementById('fsCurrentTime');
+        const totalTimeSpan = document.getElementById('fsTotalTime');
+        const playPauseBtn = document.getElementById('fsPlayPauseBtn');
+        
+        totalTimeSpan.innerText = formatTime(duration);
+        slider.value = 0;
+        currentTimeSpan.innerText = formatTime(0);
+        
+        if (isLive) {
+            playPauseBtn.innerHTML = '<i class="fas fa-play"></i> Live';
+            playPauseBtn.disabled = true;
+        } else {
+            playPauseBtn.innerHTML = '<i class="fas fa-pause"></i> Pause';
+            playPauseBtn.disabled = false;
+            currentFullscreenInterval = setInterval(() => {
+                if (currentFullscreenIsPlaying) {
+                    currentFullscreenProgress = (currentFullscreenProgress + 0.5) % duration;
+                    slider.value = (currentFullscreenProgress / duration) * 100;
+                    currentTimeSpan.innerText = formatTime(currentFullscreenProgress);
+                }
+            }, 500);
+        }
+        
+        modal.classList.add('active');
+    }
+
+    function closeFullscreen() {
+        const modal = document.getElementById('fullscreenModal');
+        if (currentFullscreenCleanup) {
+            currentFullscreenCleanup();
+            currentFullscreenCleanup = null;
+        }
+        if (currentFullscreenInterval) {
+            clearInterval(currentFullscreenInterval);
+            currentFullscreenInterval = null;
+        }
+        modal.classList.remove('active');
+    }
+
+    function createPlaybackVideo(title, progress, slotId) {
+        const container = document.createElement('div');
+        container.style.position = 'relative';
+        const canvas = document.createElement('canvas');
+        canvas.width = 320;
+        canvas.height = 180;
+        canvas.style.width = '100%';
+        canvas.style.height = 'auto';
+        const ctx = canvas.getContext('2d');
+        let frame = 0, animId;
+        
+        function draw() {
+            if (!canvas.isConnected) return;
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            frame++;
+            const hue = (frame * 2) % 360;
+            ctx.strokeStyle = `hsl(${hue}, 70%, 55%)`;
+            ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.width; i += 60) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+            }
+            for (let i = 0; i < canvas.height; i += 40) {
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke();
+            }
+            ctx.fillStyle = `rgba(100, 200, 255, 0.3)`;
+            for (let i = 0; i < 4; i++) {
+                ctx.fillRect(40 + i * 70 + Math.sin(frame * 0.03) * 5, canvas.height - 50, 10, 10);
+            }
+            ctx.fillStyle = `rgba(255, 100, 100, ${0.4 + Math.sin(frame * 0.1) * 0.2})`;
+            ctx.beginPath();
+            ctx.arc(canvas.width/1.8 + Math.sin(frame * 0.02) * 10, canvas.height/2 + 15, 20, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = "bold 10px monospace";
+            ctx.fillStyle = "#0f0";
+            ctx.fillText(`PLAYBACK: ${title.substring(0, 18)}`, 8, 20);
+            ctx.font = "8px monospace";
+            ctx.fillStyle = "#ffaa44";
+            ctx.fillText(formatTime(progress), 8, 35);
+            ctx.fillStyle = "#ff4444";
+            ctx.fillText("●", canvas.width - 15, 20);
+            ctx.fillStyle = "#1f6e8c";
+            ctx.fillRect(0, canvas.height - 3, canvas.width * (progress / 120), 3);
+            animId = requestAnimationFrame(draw);
+        }
+        draw();
+        const cleanup = () => { if (animId) cancelAnimationFrame(animId); };
+        container.appendChild(canvas);
+        
+        const fsBtn = document.createElement('button');
+        fsBtn.className = 'fullscreen-btn';
+        fsBtn.innerHTML = '<i class="fas fa-expand"></i>';
+        fsBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showFullscreenVideo(title, () => createFullscreenPlaybackVideo(title, 0, 120), false, 120);
+        });
+        container.appendChild(fsBtn);
+        
+        return { element: container, cleanup };
+    }
+
+    function updateSlotVideo(slot) {
+        if (videoCleanups[slot.id]) {
+            videoCleanups[slot.id]();
+            delete videoCleanups[slot.id];
+        }
+        const videoDiv = document.querySelector(`.playback-card[data-slot="${slot.id}"] .playback-video`);
+        if (videoDiv) {
+            const { element, cleanup } = createPlaybackVideo(slot.name, slot.progress, slot.id);
+            videoDiv.innerHTML = '';
+            videoDiv.appendChild(element);
+            videoCleanups[slot.id] = cleanup;
+        }
+    }
+
+    function playAlertOnSlot(alert) {
+        const slot = playbackSlots[currentSlotIndex];
+        const device = devices.find(d => d.id === alert.videoId);
+        slot.name = device ? device.name : alert.device;
+        slot.location = device ? device.locationName : "";
+        slot.currentVideoId = alert.videoId;
+        slot.progress = 0;
+        slot.isPlaying = true;
+        
+        const slider = document.getElementById(`slider-${slot.id}`);
+        if (slider) slider.value = 0;
+        const timeSpan = document.getElementById(`time-${slot.id}`);
+        if (timeSpan) timeSpan.innerText = formatTime(0);
+        
+        if (playbackIntervals[slot.id]) clearInterval(playbackIntervals[slot.id]);
+        playbackIntervals[slot.id] = setInterval(() => {
+            if (slot.isPlaying) {
+                slot.progress = (slot.progress + 0.5) % slot.duration;
+                const sld = document.getElementById(`slider-${slot.id}`);
+                if (sld) sld.value = (slot.progress / slot.duration) * 100;
+                const tsp = document.getElementById(`time-${slot.id}`);
+                if (tsp) tsp.innerText = formatTime(slot.progress);
+                updateSlotVideo(slot);
+            }
+        }, 500);
+        
+        updateSlotVideo(slot);
+        
+        const nameDiv = document.querySelector(`.playback-card[data-slot="${slot.id}"] .cam-name`);
+        if (nameDiv) nameDiv.innerHTML = `${slot.name} [${slot.location || 'Playback'}]`;
+        
+        currentSlotIndex = (currentSlotIndex + 1) % 4;
+    }
+
+    function renderAlertList() {
+        const container = document.getElementById('alertListContainer');
+        const activeAlerts = alertsList.filter(a => a.status === 'active');
+        document.getElementById('alertCountBadge').innerText = activeAlerts.length;
+        
+        if (activeAlerts.length === 0) {
+            container.innerHTML = '<div style="text-align: center; padding: 20px;">No active alerts</div>';
+            return;
+        }
+        
+        container.innerHTML = activeAlerts.map(alert => `
+            <div class="alert-item" onclick="playAlertOnSlot(${JSON.stringify(alert).replace(/"/g, '&quot;')})">
+                <div class="alert-title">
+                    <span><i class="fas fa-exclamation-circle" style="color:#ef4444;"></i> ${alert.device}</span>
+                    <span class="alert-time">${alert.time}</span>
+                </div>
+                <div class="alert-msg">${alert.message}</div>
+            </div>
+        `).join('');
+    }
+
+    function initPlaybackGrid() {
+        const grid = document.getElementById('playbackGrid');
+        grid.innerHTML = '';
+        
+        playbackSlots.forEach((slot, idx) => {
+            const card = document.createElement('div');
+            card.className = 'playback-card';
+            card.setAttribute('data-slot', slot.id);
+            card.innerHTML = `
+                <div class="playback-video"></div>
+                <div class="cam-name">${slot.name} ${slot.location ? `[${slot.location}]` : ''}</div>
+                <div class="playback-controls">
+                    <div class="playback-slider-container">
+                        <span class="playback-time" id="time-${slot.id}">00:00</span>
+                        <input type="range" class="playback-slider" id="slider-${slot.id}" min="0" max="100" value="0">
+                        <span class="playback-time">02:00</span>
+                    </div>
+                    <div class="playback-buttons">
+                        <button class="playback-btn" data-action="back" data-slot="${slot.id}">-10s</button>
+                        <button class="playback-btn" data-action="playpause" data-slot="${slot.id}">⏸</button>
+                        <button class="playback-btn" data-action="forward" data-slot="${slot.id}">+10s</button>
+                    </div>
+                </div>
+            `;
+            grid.appendChild(card);
+            updateSlotVideo(slot);
+        });
+        
+        document.querySelectorAll('.playback-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const slotId = btn.getAttribute('data-slot');
+                const action = btn.getAttribute('data-action');
+                const slot = playbackSlots.find(s => s.id === slotId);
+                if (!slot) return;
+                
+                if (action === 'back') {
+                    slot.progress = Math.max(0, slot.progress - 10);
+                    const slider = document.getElementById(`slider-${slotId}`);
+                    if (slider) slider.value = (slot.progress / slot.duration) * 100;
+                    document.getElementById(`time-${slotId}`).innerText = formatTime(slot.progress);
+                    updateSlotVideo(slot);
+                } else if (action === 'forward') {
+                    slot.progress = Math.min(slot.duration, slot.progress + 10);
+                    const slider = document.getElementById(`slider-${slotId}`);
+                    if (slider) slider.value = (slot.progress / slot.duration) * 100;
+                    document.getElementById(`time-${slotId}`).innerText = formatTime(slot.progress);
+                    updateSlotVideo(slot);
+                } else if (action === 'playpause') {
+                    slot.isPlaying = !slot.isPlaying;
+                    btn.innerHTML = slot.isPlaying ? '⏸' : '▶';
+                }
+            });
+        });
+        
+        playbackSlots.forEach(slot => {
+            const slider = document.getElementById(`slider-${slot.id}`);
+            if (slider) {
+                slider.addEventListener('input', (e) => {
+                    slot.progress = (e.target.value / 100) * slot.duration;
+                    slot.isPlaying = false;
+                    document.getElementById(`time-${slot.id}`).innerText = formatTime(slot.progress);
+                    updateSlotVideo(slot);
+                    const playBtn = document.querySelector(`.playback-btn[data-slot="${slot.id}"][data-action="playpause"]`);
+                    if (playBtn) playBtn.innerHTML = '▶';
+                });
+            }
+        });
+        
+        playbackSlots.forEach(slot => {
+            if (playbackIntervals[slot.id]) clearInterval(playbackIntervals[slot.id]);
+            playbackIntervals[slot.id] = setInterval(() => {
+                if (slot.isPlaying) {
+                    slot.progress = (slot.progress + 0.5) % slot.duration;
+                    const sld = document.getElementById(`slider-${slot.id}`);
+                    if (sld) sld.value = (slot.progress / slot.duration) * 100;
+                    const tsp = document.getElementById(`time-${slot.id}`);
+                    if (tsp) tsp.innerText = formatTime(slot.progress);
+                    updateSlotVideo(slot);
+                }
+            }, 500);
+        });
+    }
+
+    // ========== MAP & CLICK VIDEO FUNCTIONS ==========
+    const map = L.map('liveMap').setView([1.5575, 103.6428], 17);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OSM & CartoDB', subdomains: 'abcd', maxZoom: 19
+    }).addTo(map);
+
+    function getMarkerHtml(device) {
+        const iconMap = { cctv: '<i class="fas fa-video"></i>', drone: '<i class="fas fa-drone"></i>', door: '<i class="fas fa-door-open"></i>', window: '<i class="fas fa-window-maximize"></i>' };
+        let iconHtml = iconMap[device.type] || '<i class="fas fa-shield-alt"></i>';
+        let bgColor = device.status === 'alert' ? "#dc2626" : (device.status === 'warning' ? "#f97316" : "#22c55e");
+        return `<div style="background-color:${bgColor}; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow:0 2px 8px rgba(0,0,0,0.25); font-size:15px; color:white;">${iconHtml}</div>`;
+    }
+
+    let activeHoverTooltip = null, hoverTimeout = null;
+    
+    function showVideoHover(device, latlng) {
+        if (activeHoverTooltip) {
+            if (activeHoverTooltip.cleanupFn) activeHoverTooltip.cleanupFn();
+            activeHoverTooltip.element.remove();
+            activeHoverTooltip = null;
+        }
+        const tooltipDiv = document.createElement('div');
+        tooltipDiv.className = 'video-hover-tooltip';
+        const header = document.createElement('div');
+        header.className = 'video-hover-header';
+        let typeIcon = device.type === 'cctv' ? '<i class="fas fa-video"></i>' : (device.type === 'drone' ? '<i class="fas fa-drone"></i>' : '<i class="fas fa-eye"></i>');
+        header.innerHTML = `${typeIcon} ${device.name} · LIVE FEED <i class="fas fa-broadcast-tower"></i>`;
+        const feedDiv = document.createElement('div');
+        feedDiv.className = 'video-hover-feed';
+        let cleanup;
+        if (device.hasLive && (device.type === 'cctv' || device.type === 'drone')) {
+            const { element, cleanup: vidCleanup } = createLiveVideoElement(device.name);
+            feedDiv.appendChild(element);
+            cleanup = vidCleanup;
+        } else {
+            const fallback = document.createElement('div');
+            fallback.className = 'video-fallback';
+            fallback.innerHTML = `<i class="fas fa-video-slash"></i><span>No live video for this device</span>`;
+            feedDiv.appendChild(fallback);
+            cleanup = () => {};
+        }
+        const timestampSpan = document.createElement('div');
+        timestampSpan.className = 'video-timestamp';
+        timestampSpan.innerHTML = `<i class="far fa-clock"></i> Live @ ${new Date().toLocaleTimeString()}`;
+        tooltipDiv.appendChild(header);
+        tooltipDiv.appendChild(feedDiv);
+        tooltipDiv.appendChild(timestampSpan);
+        document.body.appendChild(tooltipDiv);
+        
+        const markerScreenPos = map.latLngToContainerPoint(latlng);
+        let left = markerScreenPos.x + 15, top = markerScreenPos.y - 120;
+        if (left + 360 > window.innerWidth - 20) left = markerScreenPos.x - 375;
+        if (top < 20) top = markerScreenPos.y + 20;
+        tooltipDiv.style.left = `${left}px`;
+        tooltipDiv.style.top = `${top}px`;
+        
+        activeHoverTooltip = { element: tooltipDiv, cleanupFn: cleanup };
+        const interval = setInterval(() => {
+            if (activeHoverTooltip && activeHoverTooltip.element === tooltipDiv && tooltipDiv.isConnected) {
+                const ts = tooltipDiv.querySelector('.video-timestamp');
+                if (ts) ts.innerHTML = `<i class="far fa-clock"></i> Live @ ${new Date().toLocaleTimeString()}`;
+            } else clearInterval(interval);
+        }, 1000);
+        tooltipDiv._interval = interval;
+    }
+    
+    function hideVideoHover() {
+        if (activeHoverTooltip) {
+            if (activeHoverTooltip.cleanupFn) activeHoverTooltip.cleanupFn();
+            if (activeHoverTooltip.element._interval) clearInterval(activeHoverTooltip.element._interval);
+            activeHoverTooltip.element.remove();
+            activeHoverTooltip = null;
+        }
+    }
+
+    const markersMap = new Map();
+    function addMarkers() {
+        devices.forEach(device => {
+            const customIcon = L.divIcon({ html: getMarkerHtml(device), className: 'custom-marker', iconSize: [36, 36], popupAnchor: [0, -18] });
+            const marker = L.marker([device.lat, device.lng], { icon: customIcon }).addTo(map);
+            
+            marker.on('click', () => {
+                if (device.hasLive && (device.type === 'cctv' || device.type === 'drone')) {
+                    showFullscreenVideo(device.name, () => createLiveVideoElement(device.name), true, 0);
+                } else {
+                    alert('Live video not available for this device');
+                }
+                marker.bindPopup(`<b>${device.name}</b><br/>Click to view fullscreen`).openPopup();
+                setTimeout(() => marker.closePopup(), 1500);
+            });
+            
+            marker.on('mouseover', () => {
+                if (hoverTimeout) clearTimeout(hoverTimeout);
+                hoverTimeout = setTimeout(() => showVideoHover(device, marker.getLatLng()), 220);
+            });
+            marker.on('mouseout', () => { if (hoverTimeout) clearTimeout(hoverTimeout); hideVideoHover(); });
+            
+            markersMap.set(device.id, { marker, device });
+            if (device.status === 'alert') setTimeout(() => { if(marker._icon) marker._icon.classList.add('blinking-red-icon'); }, 80);
+        });
+    }
+    addMarkers();
+
+    // Fullscreen controls
+    document.getElementById('closeFullscreenBtn').addEventListener('click', closeFullscreen);
+    document.getElementById('fullscreenModal').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('fullscreenModal')) closeFullscreen();
+    });
+    
+    const fsSlider = document.getElementById('fsSlider');
+    const fsBackBtn = document.getElementById('fsBackBtn');
+    const fsForwardBtn = document.getElementById('fsForwardBtn');
+    const fsPlayPauseBtn = document.getElementById('fsPlayPauseBtn');
+    
+    fsSlider.addEventListener('input', (e) => {
+        if (currentFullscreenInterval) {
+            currentFullscreenProgress = (e.target.value / 100) * currentFullscreenDuration;
+            document.getElementById('fsCurrentTime').innerText = formatTime(currentFullscreenProgress);
+        }
+    });
+    
+    fsBackBtn.addEventListener('click', () => {
+        if (currentFullscreenInterval) {
+            currentFullscreenProgress = Math.max(0, currentFullscreenProgress - 10);
+            fsSlider.value = (currentFullscreenProgress / currentFullscreenDuration) * 100;
+            document.getElementById('fsCurrentTime').innerText = formatTime(currentFullscreenProgress);
+        }
+    });
+    
+    fsForwardBtn.addEventListener('click', () => {
+        if (currentFullscreenInterval) {
+            currentFullscreenProgress = Math.min(currentFullscreenDuration, currentFullscreenProgress + 10);
+            fsSlider.value = (currentFullscreenProgress / currentFullscreenDuration) * 100;
+            document.getElementById('fsCurrentTime').innerText = formatTime(currentFullscreenProgress);
+        }
+    });
+    
+    fsPlayPauseBtn.addEventListener('click', () => {
+        if (currentFullscreenInterval) {
+            currentFullscreenIsPlaying = !currentFullscreenIsPlaying;
+            fsPlayPauseBtn.innerHTML = currentFullscreenIsPlaying ? '<i class="fas fa-pause"></i> Pause' : '<i class="fas fa-play"></i> Play';
+        }
+    });
+
+    renderAlertList();
+    initPlaybackGrid();
+    window.playAlertOnSlot = playAlertOnSlot;
+    
+    window.addEventListener('beforeunload', () => {
+        Object.values(playbackIntervals).forEach(i => clearInterval(i));
+        Object.values(videoCleanups).forEach(c => c());
+        if (currentFullscreenCleanup) currentFullscreenCleanup();
+        if (currentFullscreenInterval) clearInterval(currentFullscreenInterval);
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management - Door Access & Video Playback</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: #eef2f7;
+            overflow-x: hidden;
+        }
+
+        /* App wrapper with sidebar */
+        .app-wrapper {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+            position: relative;
+        }
+
+        /* ========== SIDEBAR STYLES ========== */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 280px;
+            background: linear-gradient(180deg, #0f2c3b 0%, #0a1f2a 100%);
+            color: #e0edf5;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 100;
+            box-shadow: 2px 0 12px rgba(0, 0, 0, 0.08);
+            overflow-y: auto;
+        }
+
+        .sidebar.closed {
+            transform: translateX(-100%);
+        }
+
+        .sidebar-header {
+            padding: 1.8rem 1.5rem 1.5rem 1.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 1.5rem;
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: white;
+        }
+
+        .sidebar-header p {
+            font-size: 0.7rem;
+            opacity: 0.7;
+            margin-top: 0.3rem;
+        }
+
+        .nav-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            padding: 0 1rem;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            padding: 0.75rem 1rem;
+            border-radius: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #cbdce6;
+            font-weight: 500;
+            font-size: 0.9rem;
+            text-decoration: none;
+            background: none;
+            border: none;
+            width: 100%;
+            text-align: left;
+        }
+
+        .nav-item:hover {
+            background: rgba(255,255,255,0.08);
+            color: white;
+        }
+
+        .nav-item.active {
+            background: #1f6e8c;
+            color: white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        .nav-item span {
+            font-size: 1.2rem;
+            width: 24px;
+            text-align: center;
+        }
+
+        .sidebar-footer {
+            padding: 20px;
+            margin-top: auto;
+        }
+
+        .toggle-sidebar-btn {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: white;
+            padding: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .toggle-sidebar-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .sidebar-toggle-float {
+            position: fixed;
+            left: 20px;
+            bottom: 25px;
+            background: #1f6e8c;
+            border: none;
+            color: white;
+            font-size: 1.3rem;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: all 0.2s;
+            z-index: 101;
+            border: 2px solid white;
+        }
+
+        .sidebar-toggle-float:hover {
+            background: #0e5775;
+            transform: scale(1.03);
+        }
+
+        .sidebar-toggle-float.show {
+            display: flex;
+        }
+
+        /* Main content area */
+        .main-content {
+            flex: 1;
+            padding: 2rem 1.5rem;
+            transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-left: 280px;
+            width: calc(100% - 280px);
+            min-height: 100vh;
+        }
+
+        .main-content.full-width {
+            margin-left: 0;
+            width: 100%;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .title-section h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #1a2a3f, #0f212e);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+
+        .title-section p {
+            color: #4a627a;
+            font-size: 0.85rem;
+            margin-top: 4px;
+        }
+
+        .user-badge {
+            background: #e0f2fe;
+            color: #0284c7;
+            padding: 0.3rem 0.9rem;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        /* Filter Card */
+        .filter-card {
+            background: white;
+            border-radius: 1.25rem;
+            border: 1px solid #e2e8f0;
+            padding: 1rem 1.5rem;
+            margin-bottom: 1.8rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+        }
+
+        .filter-title {
+            font-weight: 600;
+            color: #1e2f3e;
+            margin-bottom: 0.8rem;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 1rem;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .filter-group label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #5e7e9c;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .filter-group input, .filter-group select {
+            padding: 0.55rem 0.8rem;
+            border: 1px solid #cfdde8;
+            border-radius: 0.8rem;
+            font-size: 0.85rem;
+            background: white;
+            transition: all 0.2s;
+        }
+
+        .filter-group input:focus, .filter-group select:focus {
+            outline: none;
+            border-color: #1f6e8c;
+            box-shadow: 0 0 0 3px rgba(31,110,140,0.1);
+        }
+
+        .filter-actions {
+            display: flex;
+            gap: 0.6rem;
+            align-items: center;
+        }
+
+        .btn-primary, .btn-secondary, .btn-add {
+            padding: 0.55rem 1.2rem;
+            border-radius: 2rem;
+            font-weight: 600;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            white-space: nowrap;
+        }
+
+        .btn-primary {
+            background: #1f6e8c;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0e5775;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: #eef2fa;
+            color: #4a627a;
+            border: 1px solid #cfdde8;
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        .btn-add {
+            background: #22c55e;
+            color: white;
+        }
+
+        .btn-add:hover {
+            background: #16a34a;
+            transform: translateY(-1px);
+        }
+
+        .btn-small {
+            padding: 0.3rem 0.8rem;
+            font-size: 0.7rem;
+            background: #1f6e8c;
+            color: white;
+            border: none;
+            border-radius: 1.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-small:hover {
+            background: #0e5775;
+        }
+
+        /* User Table Card */
+        .log-card {
+            background: white;
+            border-radius: 1.25rem;
+            border: 1px solid #e2e8f0;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        }
+
+        .log-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid #edf2f7;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.8rem;
+            background: #fafcff;
+        }
+
+        .log-header h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #1e2f3e;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 550px;
+            overflow-y: auto;
+        }
+
+        .user-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            min-width: 800px;
+        }
+
+        .user-table th {
+            text-align: left;
+            padding: 1rem 1rem;
+            background: #f8fafd;
+            color: #5e7e9c;
+            font-weight: 600;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #e9eef3;
+            position: sticky;
+            top: 0;
+            background: #f8fafd;
+        }
+
+        .user-table td {
+            padding: 0.9rem 1rem;
+            border-bottom: 1px solid #f0f4f9;
+            vertical-align: middle;
+        }
+
+        .user-table tr {
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .user-table tr:hover {
+            background: #fafcff;
+        }
+
+        .role-badge {
+            display: inline-block;
+            padding: 0.2rem 0.7rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .role-admin { background: #fee2e2; color: #b91c1c; }
+        .role-manager { background: #fef3c7; color: #d97706; }
+        .role-officer { background: #dbeafe; color: #1e40af; }
+        .role-viewer { background: #dcfce7; color: #15803d; }
+
+        .status-active-user {
+            background: #dcfce7;
+            color: #15803d;
+            padding: 0.2rem 0.7rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .status-inactive {
+            background: #fee2e2;
+            color: #b91c1c;
+            padding: 0.2rem 0.7rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .btn-icon {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 0.3rem 0.6rem;
+            border-radius: 0.5rem;
+            transition: all 0.2s;
+        }
+
+        .btn-edit { color: #f59e0b; }
+        .btn-delete { color: #ef4444; }
+        .btn-icon:hover { background: #f1f5f9; transform: scale(1.05); }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #8199af;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 1.2rem;
+            border-top: 1px solid #edf2f7;
+        }
+
+        .page-btn {
+            padding: 0.4rem 0.8rem;
+            border: 1px solid #cfdde8;
+            background: white;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+
+        .page-btn.active {
+            background: #1f6e8c;
+            color: white;
+            border-color: #1f6e8c;
+        }
+
+        .page-btn:hover:not(.active) {
+            background: #eef2fa;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            visibility: hidden;
+            opacity: 0;
+            transition: all 0.2s ease;
+        }
+
+        .modal-overlay.active {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .modal-container {
+            background: white;
+            border-radius: 1.5rem;
+            width: 90%;
+            max-width: 900px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.3);
+            transform: scale(0.95);
+            transition: transform 0.2s ease;
+        }
+
+        .modal-overlay.active .modal-container {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 1.2rem 1.5rem;
+            background: #1f6e8c;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .modal-header h3 {
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            opacity: 0.8;
+            transition: opacity 0.2s;
+        }
+
+        .modal-close:hover {
+            opacity: 1;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        /* Video Playback Controls */
+        .video-container {
+            background: #000;
+            border-radius: 1rem;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        .simulated-video {
+            width: 100%;
+            background: #0a0a0a;
+            position: relative;
+        }
+
+        .simulated-video canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-timestamp-overlay {
+            position: absolute;
+            bottom: 10px;
+            right: 15px;
+            background: rgba(0,0,0,0.7);
+            color: #0f0;
+            font-family: monospace;
+            font-size: 0.7rem;
+            padding: 3px 8px;
+            border-radius: 6px;
+            z-index: 5;
+        }
+
+        .video-label {
+            position: absolute;
+            top: 10px;
+            left: 15px;
+            background: rgba(185,28,28,0.8);
+            color: white;
+            font-size: 0.7rem;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+            z-index: 5;
+        }
+
+        .video-controls {
+            padding: 1rem;
+            background: #f8fafc;
+            border-top: 1px solid #edf2f7;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .slider-container span {
+            font-size: 0.7rem;
+            color: #64748b;
+            font-family: monospace;
+        }
+
+        .video-slider {
+            flex: 1;
+            height: 4px;
+            -webkit-appearance: none;
+            background: #cfdde8;
+            border-radius: 4px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .video-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #1f6e8c;
+            cursor: pointer;
+        }
+
+        .seek-buttons {
+            display: flex;
+            gap: 0.6rem;
+        }
+
+        .seek-btn {
+            background: #e2e8f0;
+            border: none;
+            padding: 0.4rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .seek-btn:hover {
+            background: #cbd5e1;
+        }
+
+        .history-info {
+            background: #f8fafc;
+            padding: 0.8rem;
+            border-radius: 0.8rem;
+            margin-bottom: 1rem;
+        }
+
+        .info-card {
+            background: #f8fafc;
+            border-radius: 0.8rem;
+            padding: 0.8rem;
+        }
+
+        .info-card p {
+            margin-bottom: 0.4rem;
+            font-size: 0.8rem;
+        }
+
+        .modal-footer {
+            padding: 1rem 1.5rem 1.5rem;
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.8rem;
+            border-top: 1px solid #edf2f7;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .info-section {
+            background: #f8fafc;
+            border-radius: 1rem;
+            padding: 1rem;
+            margin-bottom: 1.2rem;
+        }
+
+        .info-section h4 {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #1e2f3e;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .door-list, .history-list {
+            list-style: none;
+            padding: 0;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .door-list li, .history-item {
+            padding: 0.6rem;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.8rem;
+            font-size: 0.85rem;
+        }
+
+        .history-item {
+            cursor: pointer;
+        }
+
+        .history-item:hover {
+            background: #eef2ff;
+        }
+
+        .door-badge {
+            padding: 0.2rem 0.6rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            background: #fed7aa;
+            color: #9a3412;
+        }
+
+        .remove-door-btn {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 0.8rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 20px;
+            transition: all 0.2s;
+        }
+
+        .remove-door-btn:hover {
+            background: #fee2e2;
+        }
+
+        .add-door-form {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: 1px dashed #cfdde8;
+        }
+
+        .add-door-form select {
+            flex: 1;
+            padding: 0.5rem;
+            border: 1px solid #cfdde8;
+            border-radius: 0.6rem;
+            font-size: 0.8rem;
+        }
+
+        .history-image {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            object-fit: cover;
+            background: linear-gradient(135deg, #1f6e8c, #0e5775);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.3rem;
+        }
+
+        .history-details {
+            flex: 1;
+        }
+
+        .history-details .title {
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+
+        .history-details .subtitle {
+            font-size: 0.7rem;
+            color: #8199af;
+        }
+
+        .timestamp {
+            font-size: 0.7rem;
+            color: #8199af;
+        }
+
+        .status-badge {
+            padding: 0.2rem 0.5rem;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-weight: 600;
+        }
+
+        .status-granted { background: #dcfce7; color: #15803d; }
+        .status-denied { background: #fee2e2; color: #b91c1c; }
+
+        .user-info-bar {
+            background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+            border-radius: 1rem;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .user-info-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.2rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #5e7e9c;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 0.4rem;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 0.65rem 0.8rem;
+            border: 1px solid #cfdde8;
+            border-radius: 0.8rem;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        @media (max-width: 768px) {
+            .details-grid {
+                grid-template-columns: 1fr;
+            }
+            .main-content {
+                padding: 1rem;
+                margin-left: 0;
+                width: 100%;
+            }
+            .sidebar {
+                position: fixed;
+                z-index: 200;
+            }
+            .filter-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app-wrapper">
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h2>🔐 AccessHub</h2>
+            <p>Security Control Panel</p>
+        </div>
+        <div class="nav-menu">
+            <button class="nav-item" data-page="dashboard"><span>📊</span> Dashboard</button>
+            <!--<button class="nav-item" data-page="history"><span>📜</span> History Log</button>-->
+            <button class="nav-item" data-page="alert"><span>⚠️</span> Alert Management</button>
+            <button class="nav-item" data-page="cctv"><span>📹</span> CCTV Footage</button>
+            <button class="nav-item active" data-page="user"><span>👥</span> Manage User</button>
+            <button class="nav-item" data-page="device"><span>🚪</span> Manage Device</button>
+            <button class="nav-item" data-page="building"><span>🏢</span> Manage Building</button>
+        </div>
+        <div class="sidebar-footer">
+            <button class="toggle-sidebar-btn" id="toggleSidebarBtn"><i class="fas fa-chevron-left"></i> Hide Menu</button>
+        </div>
+    </div>
+
+    <button class="sidebar-toggle-float" id="floatToggleBtn">☰</button>
+
+    <div class="main-content" id="mainContent">
+        <div class="container">
+            <div class="page-header">
+                <div class="title-section">
+                    <h1>👥 User Management</h1>
+                    <p>Double-click any user to view doors & history | Double-click history item to play video</p>
+                </div>
+                <div class="user-badge" id="totalUsersCount">0 Total Users</div>
+            </div>
+
+            <div class="filter-card">
+                <div class="filter-title">🔍 Filter Users</div>
+                <div class="filter-row">
+                    <div class="filter-group"><label>Role</label><select id="filterRole"><option value="all">All Roles</option><option value="admin">Admin</option><option value="manager">Manager</option><option value="officer">Officer</option><option value="viewer">Viewer</option></select></div>
+                    <div class="filter-group"><label>Status</label><select id="filterStatus"><option value="all">All Status</option><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+                    <div class="filter-group"><label>Search</label><input type="text" id="filterSearch" placeholder="Name, email or ID..."></div>
+                    <div class="filter-actions"><button class="btn-add" onclick="openAddModal()"><i class="fas fa-plus"></i> Add User</button><button class="btn-primary" onclick="applyFilters()">Apply</button><button class="btn-secondary" onclick="resetFilters()">Reset</button></div>
+                </div>
+            </div>
+
+            <div class="log-card">
+                <div class="log-header"><h3>📋 User Directory <span style="font-size:0.7rem;">(double-click for details)</span></h3><div>showing <span id="showingStart">0</span>-<span id="showingEnd">0</span> of <span id="totalFiltered">0</span></div></div>
+                <div class="table-wrapper">
+                    <table class="user-table"><thead><tr><th>ID</th><th>Full Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last Login</th><th>Actions</th></tr></thead><tbody id="userTableBody"><tr><td colspan="7" class="empty-state">Loading users...</td></tr></tbody></table>
+                </div>
+                <div class="pagination" id="paginationControls"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- User Detail Modal -->
+<div id="userDetailModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header"><h3><span>👤</span> <span id="detailModalTitle">User Access Details</span></h3><button class="modal-close" onclick="closeDetailModal()">&times;</button></div>
+        <div class="modal-body" id="detailModalBody"></div>
+        <div class="modal-footer"><button class="btn-secondary" onclick="closeDetailModal()">Close</button></div>
+    </div>
+</div>
+
+<!-- Video Playback Modal -->
+<div id="videoModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header"><h3><span>🎥</span> <span id="videoModalTitle">Video Playback</span></h3><button class="modal-close" onclick="closeVideoModal()">&times;</button></div>
+        <div class="modal-body">
+            <div class="video-container" id="videoContainer"></div>
+            <div class="video-controls">
+                <div class="slider-container"><span id="currentTime">00:00</span><input type="range" id="videoSlider" class="video-slider" min="0" max="100" value="0"><span id="totalTime">02:00</span></div>
+                <div class="seek-buttons"><button class="seek-btn" id="seekBack10">-10 sec</button><button class="seek-btn" id="seekForward10">+10 sec</button></div>
+            </div>
+            <div class="history-info" id="historyInfo"></div>
+        </div>
+        <div class="modal-footer"><button class="btn-secondary" onclick="closeVideoModal()">Close</button></div>
+    </div>
+</div>
+
+<!-- Add/Edit User Modal -->
+<div id="userModal" class="modal-overlay">
+    <div class="modal-container">
+        <div class="modal-header"><h3><span id="modalIcon">👤</span> <span id="modalTitle">Add New User</span></h3><button class="modal-close" onclick="closeModal()">&times;</button></div>
+        <div class="modal-body"><input type="hidden" id="editUserId"><div class="form-group"><label>Full Name</label><input type="text" id="userFullname"></div><div class="form-group"><label>Email</label><input type="email" id="userEmail"></div><div class="form-group"><label>Role</label><select id="userRole"><option value="admin">Admin</option><option value="manager">Manager</option><option value="officer">Officer</option><option value="viewer">Viewer</option></select></div><div class="form-group"><label>Status</label><select id="userStatus"><option value="active">Active</option><option value="inactive">Inactive</option></select></div><div class="form-group" id="passwordGroup"><label>Password</label><input type="password" id="userPassword"></div></div>
+        <div class="modal-footer"><button class="btn-secondary" onclick="closeModal()">Cancel</button><button class="btn-primary" onclick="saveUser()">Save User</button></div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<script>
+    // Sidebar & Navigation (same as original)
+    const sidebar = document.getElementById('sidebar'), mainContent = document.getElementById('mainContent'), toggleSidebarBtn = document.getElementById('toggleSidebarBtn'), floatToggleBtn = document.getElementById('floatToggleBtn');
+    let sidebarOpen = true;
+    function setSidebarOpen(isOpen) { sidebarOpen = isOpen; if (isOpen) { sidebar.classList.remove('closed'); mainContent.classList.remove('full-width'); floatToggleBtn.classList.remove('show'); } else { sidebar.classList.add('closed'); mainContent.classList.add('full-width'); floatToggleBtn.classList.add('show'); } localStorage.setItem('sidebarOpen', sidebarOpen); }
+    toggleSidebarBtn.addEventListener('click', () => setSidebarOpen(false)); floatToggleBtn.addEventListener('click', () => setSidebarOpen(true));
+    if (localStorage.getItem('sidebarOpen') === 'false') setSidebarOpen(false); else setSidebarOpen(true);
+    const navItems = document.querySelectorAll('.nav-item'), pages = { dashboard: 'dashboard.html', history: 'history.html', alert: 'alert.html', cctv: 'cctv.html', user: 'user.html', device: 'device.html', building: 'building.html' };
+    navItems.forEach(item => { item.addEventListener('click', () => { const page = item.getAttribute('data-page'); if (pages[page]) window.location.href = pages[page]; }); });
+
+    // User Data
+    let users = [], filteredUsers = [], currentPage = 1, itemsPerPage = 12, isEditing = false, currentViewingUserId = null;
+    const availableDoors = ["Main Entrance", "Server Room", "Admin Office", "Security Control Room", "East Wing", "Meeting Room", "Emergency Exit", "North Access", "Lab Access", "Research Lab 5", "Executive Office", "Viewing Room", "Data Center", "Parking Gate A"];
+    let registeredDoors = { "USR001": ["Main Entrance", "Server Room", "Admin Office"], "USR002": ["Main Entrance", "East Wing"], "USR003": ["Security Control Room", "Main Entrance"], "USR004": ["Lab Access", "Server Room"], "USR005": ["Main Entrance"], "USR006": ["Executive Office"], "USR007": ["Security Control Room", "North Access"], "USR008": ["Viewing Room"] };
+    let accessHistory = { "USR001": [{ type: "door", title: "Main Entrance", subtitle: "Access Granted", time: "2025-04-30 08:15", status: "granted", imageIcon: "🚪" }, { type: "cctv", title: "Main Entrance Cam", subtitle: "Person detected", time: "2025-04-30 08:10", status: "detected", imageIcon: "📹" }], "USR002": [{ type: "door", title: "Main Entrance", subtitle: "Access Granted", time: "2025-04-30 08:45", status: "granted", imageIcon: "🚪" }], "USR003": [{ type: "door", title: "Security Control Room", subtitle: "Access Granted", time: "2025-04-30 07:30", status: "granted", imageIcon: "🚪" }], "USR004": [{ type: "door", title: "Lab Access", subtitle: "Access Granted", time: "2025-04-30 09:00", status: "granted", imageIcon: "🚪" }], "USR005": [{ type: "door", title: "Main Entrance", subtitle: "Access Granted", time: "2025-04-25 10:00", status: "granted", imageIcon: "🚪" }], "USR006": [{ type: "door", title: "Executive Office", subtitle: "Access Granted", time: "2025-04-30 11:00", status: "granted", imageIcon: "🚪" }], "USR007": [{ type: "door", title: "Security Control Room", subtitle: "Access Granted", time: "2025-04-30 08:00", status: "granted", imageIcon: "🚪" }], "USR008": [{ type: "door", title: "Viewing Room", subtitle: "Access Granted", time: "2025-04-30 09:15", status: "granted", imageIcon: "🚪" }] };
+
+    let videoAnimationId = null, videoProgress = 0, videoDuration = 120, isVideoPlaying = true, currentVideoCleanup = null;
+    function formatTime(sec) { const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return `${m}:${String(s).padStart(2, '0')}`; }
+    function createVideoFeed(title, onProgress) {
+        const container = document.createElement('div'); container.className = 'simulated-video';
+        const canvas = document.createElement('canvas'); canvas.width = 800; canvas.height = 450; canvas.style.cssText = 'width:100%;height:auto';
+        const ctx = canvas.getContext('2d'); let frame = 0, animId;
+        const draw = () => { if (!canvas.isConnected) return; ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, canvas.width, canvas.height); frame++; const hue = (frame * 2) % 360; ctx.strokeStyle = `hsl(${hue}, 70%, 55%)`; ctx.lineWidth = 1.5; for (let i = 0; i < canvas.width; i += 80) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke(); } for (let i = 0; i < canvas.height; i += 60) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke(); } ctx.fillStyle = `rgba(100, 200, 255, 0.3)`; for (let i = 0; i < 6; i++) ctx.fillRect(60 + i * 90 + Math.sin(frame * 0.03) * 8, canvas.height - 70, 12, 12); ctx.fillStyle = `rgba(255, 100, 100, ${0.4 + Math.sin(frame * 0.1) * 0.2})`; ctx.beginPath(); ctx.arc(canvas.width/1.8 + Math.sin(frame * 0.02) * 15, canvas.height/2 + 25, 30, 0, Math.PI * 2); ctx.fill(); ctx.font = "bold 16px monospace"; ctx.fillStyle = "#0f0"; ctx.fillText(`PLAYBACK: ${title.substring(0, 25)}`, 15, 40); ctx.font = "11px monospace"; ctx.fillStyle = "#ffaa44"; ctx.fillText(formatTime(videoProgress), 15, 65); ctx.fillStyle = "#ff4444"; ctx.fillText("●", canvas.width - 60, 35); ctx.fillStyle = "#1f6e8c"; ctx.fillRect(0, canvas.height - 4, canvas.width * (videoProgress / videoDuration), 4); animId = requestAnimationFrame(draw); };
+        draw(); const cleanup = () => { if (animId) cancelAnimationFrame(animId); };
+        const ts = document.createElement('div'); ts.className = 'video-timestamp-overlay'; ts.innerHTML = formatTime(videoProgress);
+        const label = document.createElement('div'); label.className = 'video-label'; label.innerHTML = 'CCTV PLAYBACK';
+        container.appendChild(canvas); container.appendChild(ts); container.appendChild(label);
+        const interval = setInterval(() => { if (ts && ts.isConnected) ts.innerHTML = formatTime(videoProgress); else clearInterval(interval); }, 500);
+        return { element: container, cleanup: () => { cleanup(); clearInterval(interval); } };
+    }
+    function updateVideoDisplay() { if (currentVideoCleanup) { currentVideoCleanup(); currentVideoCleanup = null; } if (videoAnimationId) { cancelAnimationFrame(videoAnimationId); videoAnimationId = null; } const container = document.getElementById('videoContainer'); if (!container) return; const { element, cleanup } = createVideoFeed(document.getElementById('videoModalTitle')?.innerText || 'Footage'); container.innerHTML = ''; container.appendChild(element); currentVideoCleanup = cleanup; }
+    function openVideoPlayback(historyItem, userName) {
+        if (currentVideoCleanup) { currentVideoCleanup(); currentVideoCleanup = null; }
+        document.getElementById('videoModalTitle').innerHTML = `🎥 ${historyItem.title} - ${userName}`;
+        document.getElementById('historyInfo').innerHTML = `<p><strong>Event:</strong> ${historyItem.subtitle}</p><p><strong>Time:</strong> ${historyItem.time}</p><p><strong>Type:</strong> ${historyItem.type === 'cctv' ? 'CCTV Detection' : 'Door Access'}</p>`;
+        videoProgress = 0; isVideoPlaying = true;
+        updateVideoDisplay();
+        const slider = document.getElementById('videoSlider'); const currentSpan = document.getElementById('currentTime'); const totalSpan = document.getElementById('totalTime');
+        totalSpan.innerText = formatTime(videoDuration); slider.value = 0; currentSpan.innerText = formatTime(0);
+        const newSlider = slider.cloneNode(true); slider.parentNode.replaceChild(newSlider, slider);
+        newSlider.addEventListener('input', (e) => { isVideoPlaying = false; videoProgress = (e.target.value / 100) * videoDuration; currentSpan.innerText = formatTime(videoProgress); updateVideoDisplay(); });
+        const backBtn = document.getElementById('seekBack10'); const forwardBtn = document.getElementById('seekForward10');
+        const newBack = backBtn.cloneNode(true); const newForward = forwardBtn.cloneNode(true);
+        backBtn.parentNode.replaceChild(newBack, backBtn); forwardBtn.parentNode.replaceChild(newForward, forwardBtn);
+        newBack.addEventListener('click', () => { isVideoPlaying = false; videoProgress = Math.max(0, videoProgress - 10); newSlider.value = (videoProgress / videoDuration) * 100; currentSpan.innerText = formatTime(videoProgress); updateVideoDisplay(); });
+        newForward.addEventListener('click', () => { isVideoPlaying = false; videoProgress = Math.min(videoDuration, videoProgress + 10); newSlider.value = (videoProgress / videoDuration) * 100; currentSpan.innerText = formatTime(videoProgress); updateVideoDisplay(); });
+        let playbackInterval = setInterval(() => { if (isVideoPlaying) { videoProgress = (videoProgress + 0.5) % videoDuration; newSlider.value = (videoProgress / videoDuration) * 100; currentSpan.innerText = formatTime(videoProgress); updateVideoDisplay(); } }, 500);
+        const modal = document.getElementById('videoModal'); modal.classList.add('active');
+        const oldClose = modal.querySelector('.modal-close'); const newClose = oldClose.cloneNode(true); oldClose.parentNode.replaceChild(newClose, oldClose);
+        newClose.onclick = () => { clearInterval(playbackInterval); if (currentVideoCleanup) { currentVideoCleanup(); currentVideoCleanup = null; } modal.classList.remove('active'); };
+        document.getElementById('videoModal').querySelector('.modal-footer .btn-secondary').onclick = () => { clearInterval(playbackInterval); if (currentVideoCleanup) { currentVideoCleanup(); currentVideoCleanup = null; } modal.classList.remove('active'); };
+    }
+    function closeVideoModal() { if (currentVideoCleanup) { currentVideoCleanup(); currentVideoCleanup = null; } document.getElementById('videoModal').classList.remove('active'); }
+
+    function generateId() { return 'USR' + Date.now() + Math.random().toString(36).substr(2, 6).toUpperCase(); }
+    function getRoleClass(r) { return { admin: 'role-admin', manager: 'role-manager', officer: 'role-officer', viewer: 'role-viewer' }[r] || 'role-viewer'; }
+    function getRoleDisplay(r) { return { admin: 'Administrator', manager: 'Manager', officer: 'Security Officer', viewer: 'Viewer' }[r]; }
+    function buildUsers() { return [{ id: "USR001", fullname: "Ahmad Faizal", email: "ahmad@utm.my", role: "admin", status: "active", lastLogin: "2025-04-30 09:15" }, { id: "USR002", fullname: "Siti Nurhaliza", email: "siti@utm.my", role: "manager", status: "active", lastLogin: "2025-04-29 14:30" }, { id: "USR003", fullname: "Mohd Ridzuan", email: "ridzuan@utm.my", role: "officer", status: "active", lastLogin: "2025-04-30 08:45" }, { id: "USR004", fullname: "Lee Mei Ling", email: "mei.ling@utm.my", role: "officer", status: "active", lastLogin: "2025-04-28 16:20" }, { id: "USR005", fullname: "Rajesh Kumar", email: "rajesh@utm.my", role: "viewer", status: "inactive", lastLogin: "2025-04-25 11:00" }, { id: "USR006", fullname: "Nur Aisyah", email: "aisyah@utm.my", role: "manager", status: "active", lastLogin: "2025-04-30 10:30" }, { id: "USR007", fullname: "Tan Wei Jie", email: "weijie@utm.my", role: "officer", status: "active", lastLogin: "2025-04-29 13:15" }, { id: "USR008", fullname: "Kavitha Ramasamy", email: "kavitha@utm.my", role: "viewer", status: "active", lastLogin: "2025-04-30 07:50" }]; }
+    function addDoorToUser(uid, door) { if (!registeredDoors[uid]) registeredDoors[uid] = []; if (!registeredDoors[uid].includes(door)) { registeredDoors[uid].push(door); if (!accessHistory[uid]) accessHistory[uid] = []; accessHistory[uid].unshift({ type: "door", title: door, subtitle: "Door Access Granted", time: new Date().toLocaleString(), status: "granted", imageIcon: "🚪" }); refreshDetailModal(); } }
+    function removeDoorFromUser(uid, door) { if (registeredDoors[uid]) { registeredDoors[uid] = registeredDoors[uid].filter(d => d !== door); refreshDetailModal(); } }
+    function refreshDetailModal() { if (currentViewingUserId) showUserDetails(currentViewingUserId); }
+    function showUserDetails(uid) {
+        const user = users.find(u => u.id === uid); if (!user) return; currentViewingUserId = uid;
+        const doors = registeredDoors[uid] || [], history = accessHistory[uid] || [];
+        const avail = availableDoors.filter(d => !doors.includes(d));
+        const dropdownHtml = avail.length ? `<select id="doorSelect">${avail.map(d => `<option value="${d}">${d}</option>`).join('')}</select><button class="btn-small" onclick="addDoorToUser('${uid}', document.getElementById('doorSelect').value)">Add</button>` : '<span style="color:#8199af;">All doors assigned</span>';
+        const doorsHtml = doors.length ? doors.map(d => `<li><span class="door-badge">🚪 ${d}</span><button class="remove-door-btn" onclick="removeDoorFromUser('${uid}', '${d}')"><i class="fas fa-trash-alt"></i></button></li>`).join('') : '<li style="color:#8199af;">No registered doors</li>';
+        const historyHtml = history.length ? history.map(item => `<div class="history-item" ondblclick="openVideoPlayback(${JSON.stringify(item).replace(/"/g, '&quot;')}, '${user.fullname}')"><div class="history-image">${item.imageIcon}</div><div class="history-details"><div class="title">${item.title}</div><div class="subtitle">${item.subtitle}</div><div class="timestamp">${item.time}</div></div><span class="status-badge ${item.status === 'granted' || item.status === 'detected' ? 'status-granted' : 'status-denied'}">${item.status.toUpperCase()}</span></div>`).join('') : '<div style="text-align:center;padding:1rem;">No history</div>';
+        document.getElementById('detailModalTitle').innerHTML = `👤 ${user.fullname} - Access Details`;
+        document.getElementById('detailModalBody').innerHTML = `<div class="user-info-bar"><div class="user-info-item"><i class="fas fa-id-card"></i> ${user.id}</div><div class="user-info-item"><i class="fas fa-envelope"></i> ${user.email}</div><div class="user-info-item"><i class="fas fa-tag"></i> ${getRoleDisplay(user.role)}</div><div class="user-info-item"><i class="fas ${user.status === 'active' ? 'fa-circle' : 'fa-circle'}"></i> ${user.status === 'active' ? 'Active' : 'Inactive'}</div></div><div class="details-grid"><div class="info-section"><h4><i class="fas fa-door-open"></i> Registered Doors (${doors.length})</h4><ul class="door-list">${doorsHtml}</ul><div class="add-door-form">${dropdownHtml}</div></div><div class="info-section"><h4><i class="fas fa-history"></i> Access & CCTV History (${history.length})<span style="font-size:0.6rem; font-weight:normal;"> (double-click to play)</span></h4><div class="history-list">${historyHtml}</div></div></div>`;
+        document.getElementById('userDetailModal').classList.add('active');
+    }
+    function closeDetailModal() { document.getElementById('userDetailModal').classList.remove('active'); currentViewingUserId = null; }
+    function updateTotalUsersCount() { document.getElementById('totalUsersCount').innerText = `${users.length} Total Users`; }
+    function renderUserTable() {
+        const tbody = document.getElementById('userTableBody'), start = (currentPage - 1) * itemsPerPage, pageItems = filteredUsers.slice(start, start + itemsPerPage);
+        if (!pageItems.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No users匹配</td></tr>'; document.getElementById('showingStart').innerText = '0'; document.getElementById('showingEnd').innerText = '0'; document.getElementById('totalFiltered').innerText = filteredUsers.length; return; }
+        tbody.innerHTML = pageItems.map(u => `<tr ondblclick="showUserDetails('${u.id}')"><td>${u.id}</td><td><strong>${escapeHtml(u.fullname)}</strong></td><td>${escapeHtml(u.email)}</td><td><span class="role-badge ${getRoleClass(u.role)}">${getRoleDisplay(u.role)}</span></td><td><span class="${u.status === 'active' ? 'status-active-user' : 'status-inactive'}">${u.status === 'active' ? 'ACTIVE' : 'INACTIVE'}</span></td><td>${u.lastLogin}</td><td class="action-buttons"><button class="btn-icon btn-edit" onclick="event.stopPropagation(); editUser('${u.id}')"><i class="fas fa-edit"></i></button><button class="btn-icon btn-delete" onclick="event.stopPropagation(); deleteUser('${u.id}')"><i class="fas fa-trash-alt"></i></button></td></tr>`).join('');
+        document.getElementById('showingStart').innerText = start + 1; document.getElementById('showingEnd').innerText = Math.min(start + itemsPerPage, filteredUsers.length); document.getElementById('totalFiltered').innerText = filteredUsers.length; renderPagination(); updateTotalUsersCount();
+    }
+    function renderPagination() { const total = Math.ceil(filteredUsers.length / itemsPerPage), container = document.getElementById('paginationControls'); if (total <= 1) { container.innerHTML = ''; return; } let btns = ''; for (let i = 1; i <= total; i++) btns += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`; container.innerHTML = btns; }
+    function goToPage(p) { currentPage = p; renderUserTable(); }
+    function applyFilters() { const role = document.getElementById('filterRole').value, status = document.getElementById('filterStatus').value, search = document.getElementById('filterSearch').value.trim().toLowerCase(); filteredUsers = users.filter(u => (role === 'all' || u.role === role) && (status === 'all' || u.status === status) && (!search || u.fullname.toLowerCase().includes(search) || u.email.toLowerCase().includes(search) || u.id.toLowerCase().includes(search))); currentPage = 1; renderUserTable(); }
+    function resetFilters() { document.getElementById('filterRole').value = 'all'; document.getElementById('filterStatus').value = 'all'; document.getElementById('filterSearch').value = ''; filteredUsers = [...users]; currentPage = 1; renderUserTable(); }
+    function openAddModal() { isEditing = false; document.getElementById('modalIcon').innerHTML = '👤'; document.getElementById('modalTitle').innerText = 'Add New User'; document.getElementById('editUserId').value = ''; document.getElementById('userFullname').value = ''; document.getElementById('userEmail').value = ''; document.getElementById('userRole').value = 'officer'; document.getElementById('userStatus').value = 'active'; document.getElementById('userPassword').value = ''; document.getElementById('passwordGroup').style.display = 'block'; document.getElementById('userModal').classList.add('active'); }
+    function editUser(uid) { const u = users.find(u => u.id === uid); if (!u) return; isEditing = true; document.getElementById('modalIcon').innerHTML = '✏️'; document.getElementById('modalTitle').innerText = 'Edit User'; document.getElementById('editUserId').value = u.id; document.getElementById('userFullname').value = u.fullname; document.getElementById('userEmail').value = u.email; document.getElementById('userRole').value = u.role; document.getElementById('userStatus').value = u.status; document.getElementById('userPassword').value = ''; document.getElementById('passwordGroup').style.display = 'none'; document.getElementById('userModal').classList.add('active'); }
+    function saveUser() { const fullname = document.getElementById('userFullname').value.trim(), email = document.getElementById('userEmail').value.trim(), role = document.getElementById('userRole').value, status = document.getElementById('userStatus').value, pwd = document.getElementById('userPassword').value, editId = document.getElementById('editUserId').value; if (!fullname || !email) { alert('Fill required fields'); return; } if (!isEditing && (!pwd || pwd.length < 3)) { alert('Password required (min 3 chars)'); return; } if (editId) { const idx = users.findIndex(u => u.id === editId); if (idx !== -1) users[idx] = { ...users[idx], fullname, email, role, status }; } else { const newId = generateId(); users.unshift({ id: newId, fullname, email, role, status, lastLogin: 'Never' }); registeredDoors[newId] = []; accessHistory[newId] = []; } closeModal(); applyFilters(); }
+    function deleteUser(uid) { if (confirm('Delete user?')) { users = users.filter(u => u.id !== uid); delete registeredDoors[uid]; delete accessHistory[uid]; applyFilters(); } }
+    function closeModal() { document.getElementById('userModal').classList.remove('active'); isEditing = false; }
+    function escapeHtml(s) { return s ? s.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m])) : ''; }
+    function init() { users = buildUsers(); filteredUsers = [...users]; renderUserTable(); document.getElementById('filterSearch').addEventListener('keypress', e => { if (e.key === 'Enter') applyFilters(); }); }
+    window.applyFilters = applyFilters; window.resetFilters = resetFilters; window.goToPage = goToPage; window.openAddModal = openAddModal; window.editUser = editUser; window.deleteUser = deleteUser; window.saveUser = saveUser; window.closeModal = closeModal; window.showUserDetails = showUserDetails; window.closeDetailModal = closeDetailModal; window.addDoorToUser = addDoorToUser; window.removeDoorFromUser = removeDoorFromUser; window.openVideoPlayback = openVideoPlayback; window.closeVideoModal = closeVideoModal;
+    init();
+</script>
+</body>
+</html>

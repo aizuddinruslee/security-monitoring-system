@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>CCTV Footage - Multi-View Grid</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: #eef2f7;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .app-wrapper {
+            display: flex;
+            height: 100vh;
+            width: 100%;
+            position: relative;
+        }
+
+        /* ========== MAIN SIDEBAR ========== */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 260px;
+            background: linear-gradient(180deg, #0f2c3b 0%, #0a1f2a 100%);
+            color: #e0edf5;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 200;
+            box-shadow: 2px 0 12px rgba(0, 0, 0, 0.08);
+            overflow-y: auto;
+        }
+
+        .sidebar.closed { transform: translateX(-100%); }
+        .sidebar-header { padding: 1.5rem 1.2rem; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .sidebar-header h2 { font-size: 1.2rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; color: white; }
+        .sidebar-header p { font-size: 0.65rem; opacity: 0.7; }
+        .nav-menu { display: flex; flex-direction: column; gap: 0.3rem; padding: 1rem; }
+        .nav-item { display: flex; align-items: center; gap: 0.9rem; padding: 0.7rem 1rem; border-radius: 0.9rem; cursor: pointer; transition: all 0.2s; color: #cbdce6; font-weight: 500; font-size: 0.85rem; background: none; border: none; width: 100%; text-align: left; }
+        .nav-item:hover { background: rgba(255,255,255,0.08); color: white; }
+        .nav-item.active { background: #1f6e8c; color: white; }
+        .nav-item span { font-size: 1.1rem; width: 24px; text-align: center; }
+        .sidebar-footer { padding: 1rem; margin-top: auto; }
+        .toggle-sidebar-btn { width: 100%; background: rgba(255,255,255,0.1); border: none; color: white; padding: 10px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.8rem; }
+        .sidebar-toggle-float { position: fixed; left: 15px; bottom: 20px; background: #1f6e8c; border: none; color: white; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; display: none; align-items: center; justify-content: center; z-index: 201; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+        .sidebar-toggle-float.show { display: flex; }
+        .floating-cctv-btn { position: fixed; left: 20px; bottom: 80px; width: 40px; height: 40px; background: #1f6e8c; border: none; border-radius: 50%; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; transition: all 0.2s; z-index: 210; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        .floating-cctv-btn:hover { background: #0e5775; transform: scale(1.05); }
+
+        /* ========== SECONDARY SIDEBAR ========== */
+        .secondary-sidebar {
+            position: fixed;
+            left: 260px;
+            top: 0;
+            bottom: 0;
+            width: 320px;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            transition: transform 0.3s, left 0.3s ease;
+            z-index: 150;
+            overflow-y: auto;
+            box-shadow: 2px 0 8px rgba(0,0,0,0.05);
+        }
+        .sidebar.closed ~ .secondary-sidebar { left: 0; }
+        .secondary-sidebar.collapsed { transform: translateX(-100%); }
+        .secondary-header { padding: 1.2rem; background: white; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; }
+        .secondary-header h3 { font-size: 1rem; font-weight: 600; color: #1e2f3e; display: flex; align-items: center; gap: 0.5rem; }
+        .close-secondary-btn { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #64748b; padding: 5px; border-radius: 8px; }
+        .close-secondary-btn:hover { background: #e2e8f0; }
+
+        /* Accordion Building List - collapsed by default */
+        .building-accordion { list-style: none; padding: 0; }
+        .building-item { border-bottom: 1px solid #eef2f6; }
+        .building-header { display: flex; align-items: center; gap: 0.8rem; padding: 0.9rem 1rem; cursor: pointer; transition: all 0.2s; font-weight: 600; font-size: 0.9rem; color: #1e2f3e; }
+        .building-header:hover { background: #f8fafc; }
+        .building-header .toggle-icon { margin-left: auto; color: #64748b; font-size: 0.8rem; }
+        
+        /* Section headers inside building - hidden by default, shown when expanded */
+        .building-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        .building-content.open {
+            max-height: 600px;
+        }
+        
+        .section-header { padding: 0.5rem 1rem 0.3rem 1.8rem; font-size: 0.7rem; font-weight: 600; color: #5e7e9c; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 0.3rem; }
+        
+        .camera-list, .floormap-list {
+            list-style: none;
+            padding: 0;
+        }
+        .camera-item, .floormap-item {
+            padding: 0.7rem 1rem 0.7rem 2.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.8rem;
+            color: #475569;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            border-left: 3px solid transparent;
+        }
+        .camera-item:hover, .floormap-item:hover { background: #eef2ff; color: #1f6e8c; }
+        .camera-item.active, .floormap-item.active { background: #e0f2fe; border-left-color: #1f6e8c; color: #1f6e8c; }
+        .floormap-item i { color: #f59e0b; }
+
+        /* ========== MAIN CONTENT ========== */
+        .main-content { flex: 1; transition: margin-left 0.3s; margin-left: 580px; width: calc(100% - 580px); padding: 1rem; overflow-y: auto; height: 100vh; }
+        .grid-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+        .grid-buttons { display: flex; gap: 0.5rem; background: white; padding: 0.3rem; border-radius: 2rem; border: 1px solid #e2e8f0; }
+        .grid-btn { padding: 0.4rem 1rem; border-radius: 2rem; font-size: 0.8rem; font-weight: 500; cursor: pointer; background: none; border: none; transition: all 0.2s; }
+        .grid-btn.active { background: #1f6e8c; color: white; }
+
+        .camera-grid { display: grid; gap: 1rem; }
+        .grid-2x2 { grid-template-columns: repeat(2, 1fr); }
+        .grid-3x3 { grid-template-columns: repeat(3, 1fr); }
+
+        .grid-item { background: white; border-radius: 1rem; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); transition: all 0.2s; }
+        .grid-video-frame { background: #000; position: relative; min-height: 220px; display: flex; align-items: center; justify-content: center; }
+        .grid-camera-controls { padding: 0.6rem 0.8rem; background: #f8fafc; border-top: 1px solid #edf2f7; display: flex; flex-direction: column; gap: 0.5rem; }
+        .camera-info-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+        .camera-name { font-weight: 600; font-size: 0.75rem; color: #1e2f3e; }
+        .building-name { font-size: 0.65rem; color: #64748b; }
+        .mode-buttons { display: flex; gap: 0.3rem; }
+        .cam-mode-btn { padding: 0.2rem 0.6rem; border-radius: 1rem; font-size: 0.6rem; font-weight: 600; cursor: pointer; background: #e2e8f0; border: none; transition: all 0.2s; }
+        .cam-mode-btn.active { background: #1f6e8c; color: white; }
+        .playback-slider-container { display: flex; align-items: center; gap: 0.5rem; width: 100%; }
+        .playback-slider { flex: 1; height: 3px; -webkit-appearance: none; background: #cfdde8; border-radius: 3px; outline: none; }
+        .playback-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #1f6e8c; cursor: pointer; }
+        .playback-buttons { display: flex; gap: 0.3rem; }
+        .playback-step-btn { background: #e2e8f0; border: none; border-radius: 0.8rem; padding: 0.2rem 0.4rem; font-size: 0.55rem; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+        .playback-step-btn:hover { background: #cbd5e1; }
+        .playback-time { font-size: 0.6rem; color: #64748b; font-family: monospace; }
+        .remove-cam-btn { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 0.9rem; padding: 0.2rem; border-radius: 4px; }
+        .remove-cam-btn:hover { background: #fee2e2; }
+        .simulated-video { width: 100%; position: relative; }
+        .simulated-video canvas { width: 100%; height: auto; display: block; }
+        .video-overlay { position: absolute; bottom: 5px; right: 8px; background: rgba(0,0,0,0.7); color: #0f0; font-family: monospace; font-size: 0.6rem; padding: 2px 5px; border-radius: 4px; z-index: 5; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #8199af; grid-column: 1/-1; }
+        @media (max-width: 900px) { .main-content { margin-left: 0 !important; width: 100% !important; } .grid-2x2, .grid-3x3 { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="app-wrapper">
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header"><h2>🔐 AccessHub</h2><p>Security Control Panel</p></div>
+        <div class="nav-menu">
+            <button class="nav-item" data-page="dashboard"><span>📊</span> Dashboard</button>
+            <!--<button class="nav-item" data-page="history"><span>📜</span> History Log</button>-->
+            <button class="nav-item" data-page="alert"><span>⚠️</span> Alert Management</button>
+            <button class="nav-item active" data-page="cctv"><span>📹</span> CCTV Footage</button>
+            <button class="nav-item" data-page="user"><span>👥</span> Manage User</button>
+            <button class="nav-item" data-page="device"><span>🖥️</span> Manage Device</button>
+            <button class="nav-item" data-page="building"><span>🏢</span> Manage Building</button>
+        </div>
+        <div class="sidebar-footer"><button class="toggle-sidebar-btn" id="toggleSidebarBtn"><i class="fas fa-chevron-left"></i> Hide Menu</button></div>
+    </div>
+
+    <button class="floating-cctv-btn" id="floatingCctvBtn" title="Toggle CCTV Panel"><i class="fas fa-video"></i></button>
+
+    <div class="secondary-sidebar" id="secondarySidebar">
+        <div class="secondary-header"><h3><i class="fas fa-building"></i> Buildings</h3><button class="close-secondary-btn" id="closeSecondaryBtn"><i class="fas fa-times"></i></button></div>
+        <div id="buildingAccordion" class="building-accordion"></div>
+    </div>
+
+    <button class="sidebar-toggle-float" id="floatToggleBtn"><i class="fas fa-bars"></i></button>
+
+    <div class="main-content" id="mainContent">
+        <div class="video-wrapper">
+            <div class="grid-controls"><div class="grid-buttons"><button class="grid-btn active" data-grid="2x2">2x2 Grid</button><button class="grid-btn" data-grid="3x3">3x3 Grid</button></div></div>
+            <div id="cameraGrid" class="camera-grid grid-2x2"><div class="empty-state"><i class="fas fa-video" style="font-size: 2rem; opacity: 0.5;"></i><p>Click on cameras or floor maps from the left panel</p></div></div>
+        </div>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+<script>
+    // Sidebar Management
+    const sidebar = document.getElementById('sidebar'), mainContent = document.getElementById('mainContent'), toggleSidebarBtn = document.getElementById('toggleSidebarBtn'), floatToggleBtn = document.getElementById('floatToggleBtn');
+    const secondarySidebar = document.getElementById('secondarySidebar'), floatingCctvBtn = document.getElementById('floatingCctvBtn'), closeSecondaryBtn = document.getElementById('closeSecondaryBtn');
+    let sidebarOpen = true, secondaryOpen = false, currentGrid = '2x2';
+    function updateMainMargin() { let totalMargin = 0; if (sidebarOpen) totalMargin += 260; if (secondaryOpen && sidebarOpen) totalMargin += 320; else if (secondaryOpen && !sidebarOpen) totalMargin = 320; mainContent.style.marginLeft = totalMargin > 0 ? totalMargin + 'px' : '0'; mainContent.style.width = totalMargin > 0 ? 'calc(100% - ' + totalMargin + 'px)' : '100%'; }
+    function setSidebarOpen(isOpen) { sidebarOpen = isOpen; if (isOpen) { sidebar.classList.remove('closed'); floatToggleBtn.classList.remove('show'); } else { sidebar.classList.add('closed'); floatToggleBtn.classList.add('show'); } secondarySidebar.style.left = sidebarOpen ? '260px' : '0'; updateMainMargin(); localStorage.setItem('sidebarOpen', sidebarOpen); }
+    function setSecondaryOpen(isOpen) { secondaryOpen = isOpen; if (isOpen) secondarySidebar.classList.remove('collapsed'); else secondarySidebar.classList.add('collapsed'); updateMainMargin(); localStorage.setItem('secondaryOpen', secondaryOpen); }
+    floatingCctvBtn.addEventListener('click', () => setSecondaryOpen(!secondaryOpen));
+    closeSecondaryBtn.addEventListener('click', () => setSecondaryOpen(false));
+    toggleSidebarBtn.addEventListener('click', () => setSidebarOpen(false));
+    floatToggleBtn.addEventListener('click', () => setSidebarOpen(true));
+    if (localStorage.getItem('sidebarOpen') === 'false') setSidebarOpen(false); else setSidebarOpen(true);
+    if (localStorage.getItem('secondaryOpen') === 'true') setSecondaryOpen(true); else setSecondaryOpen(false);
+    
+    // Navigation - Updated to include device.html
+    document.querySelectorAll('.nav-item').forEach(item => {
+        item.addEventListener('click', () => {
+            const page = item.getAttribute('data-page');
+            const pages = { dashboard: 'dashboard.html', history: 'history.html', alert: 'alert.html', cctv: 'cctv.html', user: 'user.html', device: 'device.html', building: 'building.html' };
+            if (pages[page]) window.location.href = pages[page];
+        });
+    });
+    
+    document.querySelectorAll('.grid-btn').forEach(btn => { btn.addEventListener('click', () => { document.querySelectorAll('.grid-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); currentGrid = btn.getAttribute('data-grid'); document.getElementById('cameraGrid').className = `camera-grid grid-${currentGrid}`; renderGrid(); }); });
+
+    // Data
+    const buildings = [
+        { id: "bldg1", name: "Main Administration", icon: "🏛️" },
+        { id: "bldg2", name: "Library & Learning Centre", icon: "📚" },
+        { id: "bldg3", name: "Faculty of Engineering", icon: "🔧" },
+        { id: "bldg4", name: "Student Centre", icon: "🎓" },
+        { id: "bldg5", name: "Research Lab Complex", icon: "🔬" },
+        { id: "bldg6", name: "Security Control Centre", icon: "🛡️" }
+    ];
+
+    const camerasData = {
+        "bldg1": [{ id: "cam1", name: "Main Entrance Camera", location: "Main Entrance - GF", building: "Main Administration", type: "camera" }, { id: "cam2", name: "Admin Corridor Cam", location: "2nd Floor", building: "Main Administration", type: "camera" }, { id: "cam3", name: "Parking Lot A Cam", location: "North Parking", building: "Main Administration", type: "camera" }],
+        "bldg2": [{ id: "cam4", name: "Library Main Entrance", location: "GF Entrance", building: "Library", type: "camera" }, { id: "cam5", name: "Reading Hall Cam", location: "1st Floor", building: "Library", type: "camera" }, { id: "cam6", name: "Book Deposit Area", location: "South Wing", building: "Library", type: "camera" }],
+        "bldg3": [{ id: "cam7", name: "Eng Faculty Main Gate", location: "Main Entrance", building: "Engineering", type: "camera" }, { id: "cam8", name: "Lab Corridor Cam", location: "Research Wing", building: "Engineering", type: "camera" }, { id: "cam9", name: "Lecture Hall Cam", location: "Block A", building: "Engineering", type: "camera" }],
+        "bldg4": [{ id: "cam10", name: "Student Centre Entrance", location: "Main Lobby", building: "Student Centre", type: "camera" }, { id: "cam11", name: "Cafeteria Cam", location: "Food Court", building: "Student Centre", type: "camera" }, { id: "cam12", name: "Activity Hall Cam", location: "2nd Floor", building: "Student Centre", type: "camera" }],
+        "bldg5": [{ id: "cam13", name: "Lab 5 Entrance", location: "Research Lab 5", building: "Research Lab", type: "camera" }, { id: "cam14", name: "Chem Lab Corridor", location: "Chemistry Bldg", building: "Research Lab", type: "camera" }, { id: "cam15", name: "Data Center Cam", location: "Server Room", building: "Research Lab", type: "camera" }],
+        "bldg6": [{ id: "cam16", name: "Control Room Main Cam", location: "Security HQ", building: "Security Centre", type: "camera" }, { id: "cam17", name: "Perimeter Monitor Cam", location: "North Fence", building: "Security Centre", type: "camera" }, { id: "cam18", name: "Emergency Exit Cam", location: "West Exit", building: "Security Centre", type: "camera" }]
+    };
+
+    // Floor Maps Data
+    const floorMaps = {
+        "bldg1": [{ id: "floor1", name: "Ground Floor Map", building: "Main Administration", type: "floormap", imageUrl: "https://placehold.co/800x500/2c3e50/white?text=Ground+Floor+Map+-+Admin" }, { id: "floor2", name: "1st Floor Map", building: "Main Administration", type: "floormap", imageUrl: "https://placehold.co/800x500/2c3e50/white?text=1st+Floor+Map+-+Admin" }, { id: "floor3", name: "2nd Floor Map", building: "Main Administration", type: "floormap", imageUrl: "https://placehold.co/800x500/2c3e50/white?text=2nd+Floor+Map+-+Admin" }],
+        "bldg2": [{ id: "floor4", name: "Ground Floor Map", building: "Library", type: "floormap", imageUrl: "https://placehold.co/800x500/2c3e50/white?text=Ground+Floor+Map+-+Library" }, { id: "floor5", name: "1st Floor Map", building: "Library", type: "floormap", imageUrl: "https://placehold.co/800x500/2c3e50/white?text=1st+Floor+Map+-+Library" }],
+        "bldg3": [{ id: "floor6", name: "Ground Floor Map", building: "Engineering", type: "floormap", imageUrl: "https://placehold.co/800x500/2c3e50/white?text=Ground+Floor+Map+-+Engineering" }, { id: "floor7", name: "1st Floor Map", building: "Engineering", type: "floormap", imageUrl: "https://placehold.co/800x500/2c3e50/white?text=1st+Floor+Map+-+Engineering" }],
+        "bldg4": [{ id: "floor8", name: "Ground Floor Map", building: "Student Centre", type: "floormap", imageUrl: "https://placehold.co/800x500/2c3e50/white?text=Ground+Floor+Map+-+Student+Centre" }],
+        "bldg5": [{ id: "floor9", name: "Ground Floor Map", building: "Research Lab", type: "floormap", imageUrl: "https://placehold.co/800x500/2c3e50/white?text=Ground+Floor+Map+-+Research+Lab" }],
+        "bldg6": [{ id: "floor10", name: "Control Room Map", building: "Security Centre", type: "floormap", imageUrl: "https://placehold.co/800x500/2c3e50/white?text=Security+Control+Room+Map" }]
+    };
+
+    let gridItems = [];
+    let cameraVideoCleanups = new Map();
+    let cameraAnimationFrames = new Map();
+
+    function createVideoFeed(itemId, title, subtitle, isLive = true, progress = 0, isFloorMap = false, imageUrl = null) {
+        const container = document.createElement('div');
+        container.className = 'simulated-video';
+        
+        if (isFloorMap && imageUrl) {
+            const img = document.createElement('img');
+            img.src = imageUrl;
+            img.style.width = '100%';
+            img.style.height = 'auto';
+            img.style.display = 'block';
+            container.appendChild(img);
+            const label = document.createElement('div');
+            label.className = 'video-overlay';
+            label.innerHTML = '📐 FLOOR PLAN';
+            label.style.background = 'rgba(0,0,0,0.7)';
+            label.style.color = '#ffaa44';
+            container.appendChild(label);
+            return { element: container, cleanup: () => {} };
+        }
+        
+        // Camera video feed
+        const canvas = document.createElement('canvas');
+        canvas.width = 320; canvas.height = 180;
+        canvas.style.width = '100%'; canvas.style.height = 'auto';
+        const ctx = canvas.getContext('2d');
+        let frame = 0, animId;
+        const draw = () => {
+            if (!canvas.isConnected) return;
+            ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            frame++;
+            const hue = (frame * 2) % 360;
+            ctx.strokeStyle = `hsl(${hue}, 70%, 55%)`; ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.width; i += 60) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke(); }
+            for (let i = 0; i < canvas.height; i += 40) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); ctx.stroke(); }
+            ctx.fillStyle = `rgba(100, 200, 255, 0.3)`;
+            for (let i = 0; i < 4; i++) { ctx.fillRect(40 + i * 70 + Math.sin(frame * 0.03) * 5, canvas.height - 50, 10, 10); }
+            ctx.fillStyle = `rgba(255, 100, 100, ${0.4 + Math.sin(frame * 0.1) * 0.2})`;
+            ctx.beginPath(); ctx.arc(canvas.width/1.8 + Math.sin(frame * 0.02) * 10, canvas.height/2 + 15, 20, 0, Math.PI * 2); ctx.fill();
+            ctx.font = "bold 10px monospace"; ctx.fillStyle = "#0f0";
+            ctx.fillText(`${isLive ? 'LIVE' : 'PB'}: ${title.substring(0, 18)}`, 8, 20);
+            ctx.font = "8px monospace"; ctx.fillStyle = "#ffaa44";
+            const now = new Date(); const timeStr = isLive ? now.toLocaleTimeString() : formatTime(progress);
+            ctx.fillText(timeStr, 8, 35);
+            ctx.fillStyle = "#ff4444"; ctx.fillText("●", canvas.width - 15, 20);
+            if (!isLive) { ctx.fillStyle = "#1f6e8c"; ctx.fillRect(0, canvas.height - 3, canvas.width * progress, 3); }
+            animId = requestAnimationFrame(draw);
+        };
+        draw();
+        const cleanup = () => { if (animId) cancelAnimationFrame(animId); };
+        const ts = document.createElement('div'); ts.className = 'video-overlay'; ts.innerHTML = isLive ? 'LIVE' : `${Math.floor(progress * 100)}%`;
+        container.appendChild(canvas); container.appendChild(ts);
+        return { element: container, cleanup };
+    }
+
+    function formatTime(progress) { const totalSec = 120; const currentSec = Math.floor(progress * totalSec); return `${Math.floor(currentSec / 60)}:${String(currentSec % 60).padStart(2, '0')}`; }
+
+    function updateGridVideo(gridId, title, subtitle, isLive, progress, isFloorMap, imageUrl) {
+        if (cameraVideoCleanups.has(gridId)) { cameraVideoCleanups.get(gridId)(); cameraVideoCleanups.delete(gridId); }
+        const frameDiv = document.querySelector(`.grid-item[data-grid-id="${gridId}"] .grid-video-frame`);
+        if (!frameDiv) return;
+        const { element, cleanup } = createVideoFeed(gridId, title, subtitle, isLive, progress, isFloorMap, imageUrl);
+        frameDiv.innerHTML = ''; frameDiv.appendChild(element);
+        cameraVideoCleanups.set(gridId, cleanup);
+    }
+
+    function buildAccordion() {
+        const container = document.getElementById('buildingAccordion');
+        container.innerHTML = '';
+        buildings.forEach(building => {
+            const cameras = camerasData[building.id] || [];
+            const floors = floorMaps[building.id] || [];
+            const buildingDiv = document.createElement('div');
+            buildingDiv.className = 'building-item';
+            const header = document.createElement('div');
+            header.className = 'building-header';
+            header.innerHTML = `<span>${building.icon}</span><span>${building.name}</span><span class="toggle-icon"><i class="fas fa-chevron-down"></i></span>`;
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'building-content';
+            
+            // Cameras section
+            if (cameras.length > 0) {
+                const cameraSectionHeader = document.createElement('div');
+                cameraSectionHeader.className = 'section-header';
+                cameraSectionHeader.innerHTML = '<i class="fas fa-video"></i> Cameras';
+                contentDiv.appendChild(cameraSectionHeader);
+                const cameraList = document.createElement('div');
+                cameraList.className = 'camera-list';
+                cameras.forEach(cam => {
+                    const camItem = document.createElement('div');
+                    camItem.className = 'camera-item';
+                    camItem.innerHTML = `<i class="fas fa-video"></i> ${cam.name}`;
+                    camItem.addEventListener('click', (e) => { e.stopPropagation(); addToGrid(cam.id, cam.name, building.name, 'camera', false, null); });
+                    cameraList.appendChild(camItem);
+                });
+                contentDiv.appendChild(cameraList);
+            }
+            
+            // Floor Maps section
+            if (floors.length > 0) {
+                const floorSectionHeader = document.createElement('div');
+                floorSectionHeader.className = 'section-header';
+                floorSectionHeader.innerHTML = '<i class="fas fa-map"></i> Floor Maps';
+                contentDiv.appendChild(floorSectionHeader);
+                const floorList = document.createElement('div');
+                floorList.className = 'floormap-list';
+                floors.forEach(floor => {
+                    const floorItem = document.createElement('div');
+                    floorItem.className = 'floormap-item';
+                    floorItem.innerHTML = `<i class="fas fa-map"></i> ${floor.name}`;
+                    floorItem.addEventListener('click', (e) => { e.stopPropagation(); addToGrid(floor.id, floor.name, building.name, 'floormap', false, floor.imageUrl); });
+                    floorList.appendChild(floorItem);
+                });
+                contentDiv.appendChild(floorList);
+            }
+            
+            buildingDiv.appendChild(header);
+            buildingDiv.appendChild(contentDiv);
+            container.appendChild(buildingDiv);
+            
+            // Content is hidden by default - no open class initially
+            header.addEventListener('click', () => {
+                const isOpen = contentDiv.classList.contains('open');
+                if (isOpen) {
+                    contentDiv.classList.remove('open');
+                    header.querySelector('.toggle-icon i').className = 'fas fa-chevron-down';
+                } else {
+                    contentDiv.classList.add('open');
+                    header.querySelector('.toggle-icon i').className = 'fas fa-chevron-up';
+                }
+            });
+        });
+    }
+
+    function addToGrid(itemId, name, buildingName, type, isLive = true, imageUrl = null) {
+        const maxSize = currentGrid === '2x2' ? 4 : 9;
+        if (gridItems.length >= maxSize) { alert(`Maximum ${maxSize} items allowed in ${currentGrid} grid. Remove some first.`); return; }
+        if (gridItems.some(item => item.id === itemId)) { alert('Item already added to grid'); return; }
+        const newItem = { id: itemId, name, buildingName, type, mode: 'live', progress: 0, isPlaying: false, imageUrl };
+        gridItems.push(newItem);
+        renderGrid();
+    }
+
+    function removeFromGrid(itemId) {
+        gridItems = gridItems.filter(item => item.id !== itemId);
+        if (cameraVideoCleanups.has(itemId)) { cameraVideoCleanups.get(itemId)(); cameraVideoCleanups.delete(itemId); }
+        if (cameraAnimationFrames.has(itemId)) { clearInterval(cameraAnimationFrames.get(itemId)); cameraAnimationFrames.delete(itemId); }
+        renderGrid();
+    }
+
+    function toggleMode(itemId, newMode) {
+        const item = gridItems.find(i => i.id === itemId);
+        if (!item) return;
+        item.mode = newMode;
+        if (newMode === 'playback' && item.type === 'camera') {
+            item.progress = item.progress || 0;
+            item.isPlaying = true;
+            if (cameraAnimationFrames.has(itemId)) clearInterval(cameraAnimationFrames.get(itemId));
+            const interval = setInterval(() => {
+                const currentItem = gridItems.find(i => i.id === itemId);
+                if (currentItem && currentItem.mode === 'playback' && currentItem.isPlaying) {
+                    let newProgress = (currentItem.progress || 0) + 0.005;
+                    if (newProgress >= 1) newProgress = 0;
+                    currentItem.progress = newProgress;
+                    updateGridVideo(itemId, currentItem.name, currentItem.buildingName, false, newProgress, false, null);
+                    const slider = document.querySelector(`.grid-item[data-grid-id="${itemId}"] .playback-slider`);
+                    const timeDisplay = document.querySelector(`.grid-item[data-grid-id="${itemId}"] .playback-time`);
+                    if (slider) slider.value = newProgress * 100;
+                    if (timeDisplay) timeDisplay.innerHTML = `${formatTime(newProgress)} / 02:00`;
+                }
+            }, 100);
+            cameraAnimationFrames.set(itemId, interval);
+        } else {
+            if (cameraAnimationFrames.has(itemId)) { clearInterval(cameraAnimationFrames.get(itemId)); cameraAnimationFrames.delete(itemId); }
+            item.isPlaying = false;
+        }
+        updateGridVideo(itemId, item.name, item.buildingName, newMode === 'live', item.progress, item.type === 'floormap', item.imageUrl);
+        renderGrid();
+    }
+
+    function seekPlayback(itemId, delta) {
+        const item = gridItems.find(i => i.id === itemId);
+        if (item && item.mode === 'playback' && item.type === 'camera') {
+            let newProgress = (item.progress || 0) + delta;
+            newProgress = Math.max(0, Math.min(1, newProgress));
+            item.progress = newProgress;
+            updateGridVideo(itemId, item.name, item.buildingName, false, newProgress, false, null);
+            const slider = document.querySelector(`.grid-item[data-grid-id="${itemId}"] .playback-slider`);
+            const timeDisplay = document.querySelector(`.grid-item[data-grid-id="${itemId}"] .playback-time`);
+            if (slider) slider.value = newProgress * 100;
+            if (timeDisplay) timeDisplay.innerHTML = `${formatTime(newProgress)} / 02:00`;
+        }
+    }
+
+    function handleSliderChange(itemId, value) {
+        const item = gridItems.find(i => i.id === itemId);
+        if (item && item.mode === 'playback' && item.type === 'camera') {
+            const newProgress = value / 100;
+            item.progress = newProgress;
+            updateGridVideo(itemId, item.name, item.buildingName, false, newProgress, false, null);
+            const timeDisplay = document.querySelector(`.grid-item[data-grid-id="${itemId}"] .playback-time`);
+            if (timeDisplay) timeDisplay.innerHTML = `${formatTime(newProgress)} / 02:00`;
+        }
+    }
+
+    function renderGrid() {
+        const grid = document.getElementById('cameraGrid');
+        const gridSize = currentGrid === '2x2' ? 4 : 9;
+        if (gridItems.length === 0) { grid.innerHTML = '<div class="empty-state"><i class="fas fa-video" style="font-size: 2rem; opacity: 0.5; margin-bottom: 0.5rem; display: block;"></i>Click on cameras or floor maps from the left panel</div>'; return; }
+        grid.innerHTML = '';
+        for (let i = 0; i < gridSize; i++) {
+            if (i < gridItems.length) {
+                const item = gridItems[i];
+                const gridItem = document.createElement('div');
+                gridItem.className = 'grid-item';
+                gridItem.setAttribute('data-grid-id', item.id);
+                const videoFrame = document.createElement('div'); videoFrame.className = 'grid-video-frame';
+                const controlsDiv = document.createElement('div'); controlsDiv.className = 'grid-camera-controls';
+                const infoRow = document.createElement('div'); infoRow.className = 'camera-info-row';
+                infoRow.innerHTML = `<div><div class="camera-name">${item.name}</div><div class="building-name">[${item.buildingName}]</div></div>
+                    <div class="mode-buttons">${item.type === 'camera' ? `<button class="cam-mode-btn ${item.mode === 'live' ? 'active' : ''}" data-mode="live">LIVE</button><button class="cam-mode-btn ${item.mode === 'playback' ? 'active' : ''}" data-mode="playback">PB</button>` : '<span style="font-size:0.6rem; color:#64748b;">FLOOR PLAN</span>'}</div>
+                    <button class="remove-cam-btn"><i class="fas fa-times-circle"></i></button>`;
+                controlsDiv.appendChild(infoRow);
+                if (item.mode === 'playback' && item.type === 'camera') {
+                    const playbackRow = document.createElement('div'); playbackRow.className = 'playback-slider-container';
+                    playbackRow.innerHTML = `<div class="playback-buttons"><button class="playback-step-btn" data-step="-10">-10s</button><button class="playback-step-btn" data-step="+10">+10s</button></div>
+                        <input type="range" class="playback-slider" min="0" max="100" value="${(item.progress || 0) * 100}"><span class="playback-time">${formatTime(item.progress || 0)} / 02:00</span>`;
+                    controlsDiv.appendChild(playbackRow);
+                    const slider = playbackRow.querySelector('.playback-slider');
+                    slider.addEventListener('input', (e) => handleSliderChange(item.id, parseFloat(e.target.value)));
+                    const stepBtns = playbackRow.querySelectorAll('.playback-step-btn');
+                    stepBtns.forEach(btn => btn.addEventListener('click', (e) => { e.stopPropagation(); const step = parseInt(btn.getAttribute('data-step')); seekPlayback(item.id, step / 120); }));
+                }
+                gridItem.appendChild(videoFrame); gridItem.appendChild(controlsDiv);
+                grid.appendChild(gridItem);
+                updateGridVideo(item.id, item.name, item.buildingName, item.mode === 'live', item.progress, item.type === 'floormap', item.imageUrl);
+                const liveBtn = infoRow.querySelector('.cam-mode-btn[data-mode="live"]');
+                const pbBtn = infoRow.querySelector('.cam-mode-btn[data-mode="playback"]');
+                const removeBtn = infoRow.querySelector('.remove-cam-btn');
+                if (liveBtn) liveBtn.addEventListener('click', () => toggleMode(item.id, 'live'));
+                if (pbBtn) pbBtn.addEventListener('click', () => toggleMode(item.id, 'playback'));
+                removeBtn.addEventListener('click', () => removeFromGrid(item.id));
+            } else {
+                const emptyItem = document.createElement('div');
+                emptyItem.className = 'grid-item';
+                emptyItem.style.display = 'flex';
+                emptyItem.style.alignItems = 'center';
+                emptyItem.style.justifyContent = 'center';
+                emptyItem.style.minHeight = '220px';
+                emptyItem.style.background = '#f8fafc';
+                emptyItem.style.color = '#8199af';
+                emptyItem.style.fontSize = '0.8rem';
+                emptyItem.style.cursor = 'pointer';
+                emptyItem.innerHTML = '<i class="fas fa-plus-circle" style="margin-right: 0.5rem;"></i> Add item';
+                emptyItem.onclick = () => setSecondaryOpen(true);
+                grid.appendChild(emptyItem);
+            }
+        }
+    }
+
+    buildAccordion();
+    renderGrid();
+</script>
+</body>
+</html>
